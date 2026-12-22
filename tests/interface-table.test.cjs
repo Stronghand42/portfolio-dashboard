@@ -107,3 +107,16 @@ test('public dashboard uses its own aggregate CSV and has no third-party loaded 
  assert.ok(!js.includes('navigator.sendBeacon'));
  assert.ok(!js.includes('XMLHttpRequest'));
 });
+test('local files are labeled as unpublished and a failed file does not change the source',()=>{
+ const f=mod.exports.sourceCaption;
+ assert.equal(f('local',10),'Archivo local · No publicado · 10 registros');
+ assert.equal(f('published',61),'Historial publicado · 61 registros');
+ const block=js.match(/ function accept\(text,kind='local'\)\{[^\n]+\}/)[0];
+ const harness=new Function('validateCSV','render',"let data=[],sourceKind='pending',warnings=[],customWindow=null;"+block+";return {accept,source:()=>sourceKind};")(
+  text=>{if(text==='invalid')throw Error('invalid');return {data:[1],warnings:[]};},()=>{}
+ );
+ harness.accept('valid','published');assert.equal(harness.source(),'published');
+ assert.throws(()=>harness.accept('invalid'),/invalid/);assert.equal(harness.source(),'published');
+ harness.accept('valid');assert.equal(harness.source(),'local');
+ assert.ok(js.includes("accept(text,'published')"));
+});
