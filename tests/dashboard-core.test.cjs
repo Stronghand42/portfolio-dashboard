@@ -157,3 +157,12 @@ test('provenance warning is visible overall and header labels the last published
  assert.ok(html.includes('La comparación con VOO es provisional.'));
  assert.ok(!html.includes('Historial al cierre de mercado, comparado con VOO.'));
 });
+
+test('monthly periods with no preceding month or unknown market calendar stay partial',()=>{
+ const gap=monthly(f('2026-09-30','2026-11-30'),252).at(-1);
+ assert.equal(gap.value,null);assert.equal(gap.partial,true);
+ const unknown=monthly(f('2029-01-31','2029-02-28'),252).at(-1);
+ assert.ok(Number.isFinite(unknown.value));assert.equal(unknown.partial,true);
+ const calendar=monthly(f('2029-01-31','2029-02-28'),365.25).at(-1);
+ assert.equal(calendar.partial,false);
+});
