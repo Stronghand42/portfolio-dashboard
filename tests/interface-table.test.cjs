@@ -145,13 +145,13 @@ test('automatic published refresh keeps zoom only if both original dates still e
 });
 test('background reload ignores identical input and an older completion cannot replace the newest load',async()=>{
  const start=js.indexOf(' async function load(auto=false)'),block=js.slice(start,js.indexOf('\n',start));
- const accepted=[],requests=[],elements={reload:{disabled:false},status:{classList:{contains(){return false}}}};
+ let checks=0;const accepted=[],requests=[],elements={reload:{disabled:false},status:{classList:{contains(){return false}}}};
  const deferred=()=>new Promise(resolve=>requests.push(resolve));
- const harness=new Function('$','location','fetch','status','render','AbortController','setTimeout','clearTimeout','accepted',
+ const harness=new Function('$','location','fetch','status','render','AbortController','setTimeout','clearTimeout','accepted','recordLiveCheck',
   "let data=[1],generation=0,controller=null,sourceKind='published',lastLiveAttempt=0,lastPublishedText='same';"+
   "function accept(text,kind){accepted.push([text,kind]);sourceKind='published';}"+block+";return load;"
  )(
-  id=>elements[id],{protocol:'https:'},deferred,()=>{},()=>{},class{constructor(){this.signal={}}abort(){this.aborted=true}},()=>0,()=>{},accepted
+  id=>elements[id],{protocol:'https:'},deferred,()=>{},()=>{},class{constructor(){this.signal={}}abort(){this.aborted=true}},()=>0,()=>{},accepted,()=>checks++
  );
  const response=text=>({ok:true,text:async()=>text});
  let pending=harness(true);requests.shift()(response('same'));await pending;assert.equal(accepted.length,0);
@@ -161,5 +161,8 @@ test('background reload ignores identical input and an older completion cannot r
  resolveOlder(response('stale'));await older;assert.equal(elements.reload.disabled,true);
  assert.deepEqual(accepted,[['new','published-auto']]);
  resolveNewer(response('latest'));await newer;
- assert.deepEqual(accepted,[['new','published-auto'],['latest','published']]);assert.equal(elements.reload.disabled,false);
+ assert.deepEqual(accepted,[['new','published-auto'],['latest','published']]);assert.equal(elements.reload.disabled,false);assert.equal(checks,3);
+});
+test('last successful check is displayed in Lima time, distinct from a close date',()=>{
+ assert.equal(mod.exports.checkCaption(Date.parse('2026-12-22T01:10:00Z')),'Consulta del archivo: 21/12/2026 20:10 (Lima)');
 });
