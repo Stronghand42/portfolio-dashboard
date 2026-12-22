@@ -1,0 +1,42 @@
+// Run: node --test tests/interface-table.test.cjs
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const html=readFileSync(join(__dirname,'..','index.html'),'utf8');
+const js=html.match(/<script>([\s\S]+?)<\/script>/)[1];
+const mod={exports:{}};new Function('module',js)(mod);
+const {pageSlice}=mod.exports;
+test('short tables need no pagination and clamping is safe',()=>{
+ assert.equal(pageSlice(61,0).pages,1);
+ assert.equal(pageSlice(61,999).page,0);
+ assert.equal(pageSlice(101,-1).page,0);
+});
+test('long tables bound each view to one hundred rows',()=>{
+ assert.deepEqual(pageSlice(25000,249),{page:249,pages:250,start:24900,end:25000,previous:true,next:false});
+ assert.equal(pageSlice(101,1).end,101);
+});
+test('table controls navigate, preserve the current page on refresh, and reset when dates change',()=>{
+ const block=js.slice(js.indexOf(' const tablePages=new Map();'),js.indexOf(' function svgNode('));
+ const els=new Map(),rendered=new Map(),get=id=>{
+  if(!els.has(id))els.set(id,{hidden:false,disabled:false,textContent:'',onclick:null});
+  return els.get(id);
+ };
+ const pagedTable=new Function('$','set','tableRows','pageSlice',block+';return pagedTable;')(get,(id,t)=>get(id).textContent=t,(id,rows)=>rendered.set(id,rows),pageSlice);
+ const ds=Array.from({length:250},(_,i)=>({date:String(i).padStart(3,'0'),v:i}));
+ pagedTable('chart-table',ds,d=>[d.date,d.v]);
+ assert.equal(rendered.get('chart-table').length,100);
+ assert.equal(get('chart-table-prev').disabled,true);
+ get('chart-table-next').onclick();
+ assert.equal(rendered.get('chart-table')[0][0],'100');
+ assert.equal(get('chart-table-count').textContent,'Registros 101–200 de 250');
+ pagedTable('chart-table',ds,d=>[d.date,d.v*2]);
+ assert.equal(rendered.get('chart-table')[0][1],200);
+ get('chart-table-next').onclick();
+ assert.equal(rendered.get('chart-table').length,50);
+ assert.equal(get('chart-table-next').disabled,true);
+ pagedTable('chart-table',ds.slice(10,50),d=>[d.date,d.v]);
+ assert.equal(rendered.get('chart-table')[0][0],'010');
+ assert.equal(get('chart-table-pager').hidden,true);
+ assert.equal(get('chart-table-prev').disabled,true);
+});
