@@ -94,3 +94,19 @@ test('equity curve does not bridge absent benchmark observations',()=>{
   if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
  }
 });
+test('year-end and YTD share a verified start without joining missing years',()=>{
+ const {yearWindow}=app.exports;
+ const a=f('2027-12-31','2028-01-03','2028-12-29');
+ assert.equal(yearWindow(a,2028).partial,false);
+ assert.equal(yearWindow(a,2028,365.25).partial,true);
+ const g=f('2026-12-31','2028-01-03','2028-12-29');
+ assert.equal(yearWindow(g,2028).partial,true);
+ assert.equal(period(g,'YTD').selected[0].date,'2028-01-03');
+ assert.equal(period(g,'YTD').partial,true);
+ const p=f('2027-12-30','2028-01-03','2028-12-29');
+ assert.equal(period(p,'YTD').partial,true);
+ const y=f('2027-12-31','2028-01-03','2028-04-05');
+ assert.equal(yearWindow(y,2028).partial,true);
+ assert.equal(period(y,'YTD').partial,false);
+ assert.equal(yearWindow(y,2028).return,period(y,'YTD').return);
+});
