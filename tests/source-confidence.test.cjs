@@ -22,6 +22,18 @@ function runSourceConfidence(html){
  eq(l.name,'nav_history_local.csv','local filename');
  eq(p.content,l.content,'only source-sensitive filename');
  eq(p.content,'date,nav,benchmark_nav,daily_return_pct,cum_ret_pct,drawdown_pct\n'+data.map(d=>[d.date,d.nav,d.bench??'',d.daily??'',d.cum,d.dd].join(',')).join('\n'),'original output unchanged');
+ for(const kind of ['published','local']){
+  const els=new Map(),$=id=>{if(!els.has(id))els.set(id,{checked:true});return els.get(id)},saved=[];
+  const handlers=js.slice(js.indexOf(" $('download-period').onclick="),js.indexOf(" $('download').onclick="));
+  const dd=m.benchmarkDrawdowns(data);data.forEach((d,i)=>d.benchDD=dd[i]);
+  new Function('$','data','sourceKind','selectedWindow','saveCSV','rangeCSV','periodFilename',handlers)($,data,kind,()=>({selected:data}),(content,name)=>saved.push({content,name}),m.rangeCSV,m.periodFilename);
+  $('download-period').onclick();$('download-drawdown-period').onclick();
+  const suffix=kind==='published'?'_publicado_provisional':'_local';
+  eq(saved[0].name,'rendimiento_2026-12-01_2026-12-02'+suffix+'.csv','period name');
+  eq(saved[1].name,'drawdown_2026-12-01_2026-12-02'+suffix+'.csv','drawdown name');
+  eq(saved[0].content,m.rangeCSV(data,'performance'),'period payload unchanged');
+  eq(saved[1].content,m.rangeCSV(data,'drawdown',true),'drawdown payload unchanged');
+ }
  eq(html.includes('Validación de origen pendiente.'),true,'approved notice unchanged');
  return n;
 }
