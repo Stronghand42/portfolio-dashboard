@@ -139,3 +139,14 @@ test('benchmark note distinguishes missing base, missing values and unverified p
  assert.ok(f([{bench:100},{bench:null}]).includes('incompleto'));
  assert.ok(f([{bench:100},{bench:101}]).includes('no está validada'));
 });
+test('a missing anchor makes fixed-horizon performance partial, but holidays do not',()=>{
+ const d=f('2026-11-25','2026-11-27');
+ assert.equal(period(d,'1D',252).partial,false);
+ assert.equal(period(d,'1D',365.25).partial,true);
+ const extra=f('2026-11-25','2026-11-26','2026-11-27');
+ assert.equal(period(extra,'1D',252).partial,true);
+ assert.equal(period(f('2026-12-02','2026-12-07'),'1D',252).partial,true);
+ assert.equal(period(f('2026-11-13','2026-12-21'),'1M',252).partial,true);
+ assert.equal(period(f('2026-11-20','2026-12-21'),'1M',252).partial,false);
+ assert.equal(period(f('2026-11-13','2026-12-21'),'ALL',252).partial,false);
+});
