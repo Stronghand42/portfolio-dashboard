@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="description" content="NScheelje Strategy: historial de rendimiento, comparación con VOO y análisis de riesgo.">
 <title>NScheelje Strategy | Performance</title>
 <style>
@@ -71,22 +71,26 @@ details.panel>summary{min-height:44px} :focus-visible{outline:2px solid var(--ac
  .chart-meta .legend{flex-wrap:wrap}.summary-heading{margin-top:16px}
 }
 </style><style id="theme-dark">
-@media(prefers-color-scheme:dark){
- :root{color-scheme:dark;--bg:#111923;--card:#192532;--ink:#edf3f9;--muted:#a8b9ca;--line:#374a60;--accent:#73d5c9;--bench:#a6b5c7;--green:#83dbc5;--red:#ff9cab}
- header,.section-nav,.card,.detail-body{border-color:var(--line)}
- .monogram{background:#24546b;color:#fff}
- .period-chip,.ranges,.trailing>div,.note,.status,.chart-table summary,.heatmap tbody tr:hover{background:#233244;border-color:#48617a}
- .ranges button:hover,.equity-panel .ranges button:hover,.file-label:hover,button:hover{background:#293e51;color:var(--ink)}
- .ranges button[aria-pressed=true],.equity-panel .ranges button[aria-pressed=true],.equity-panel .ranges button[aria-pressed=true]:hover{background:#234346;color:var(--accent)}
- input,select,button,.file-label,.registry{background:var(--card);border-color:var(--line);color:var(--ink)}
- .badge,.note.warn,.live-state.warn{background:#3d3326;color:#f3d9ac;border-color:#836941}
- .status.error{background:#492b36;color:#ffd3db;border-color:#a36473}
- .tooltip{background:#203145;border-color:#526d88;color:var(--ink);box-shadow:0 8px 22px #0005}
- .tooltip .emphasis{border-color:var(--line)}
- .heatmap td.positive{background:#24463e!important}.heatmap td.negative{background:#492e3a!important}.heatmap td.neutral{background:#263648!important}
- .chart svg [stroke="#eef1f4"]{stroke:var(--line)}.chart svg [stroke="#b7c2ce"],.chart svg [stroke="#a6b3c2"]{stroke:#68829a}
- .skip{background:var(--card);color:var(--ink)}
-}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111923;--card:#192532;--ink:#edf3f9;--muted:#a8b9ca;--line:#374a60;--accent:#73d5c9;--bench:#a6b5c7;--green:#83dbc5;--red:#ff9cab}
+:root[data-theme="dark"] header,:root[data-theme="dark"] .section-nav,:root[data-theme="dark"] .card,:root[data-theme="dark"] .detail-body{border-color:var(--line)}
+:root[data-theme="dark"] .monogram{background:#24546b;color:#fff}
+:root[data-theme="dark"] .period-chip,:root[data-theme="dark"] .ranges,:root[data-theme="dark"] .trailing>div,:root[data-theme="dark"] .note,:root[data-theme="dark"] .status,:root[data-theme="dark"] .chart-table summary,:root[data-theme="dark"] .heatmap tbody tr:hover{background:#233244;border-color:#48617a}
+:root[data-theme="dark"] .ranges button:hover,:root[data-theme="dark"] .equity-panel .ranges button:hover,:root[data-theme="dark"] .file-label:hover,:root[data-theme="dark"] button:hover{background:#293e51;color:var(--ink)}
+:root[data-theme="dark"] .ranges button[aria-pressed=true],:root[data-theme="dark"] .equity-panel .ranges button[aria-pressed=true],:root[data-theme="dark"] .equity-panel .ranges button[aria-pressed=true]:hover{background:#234346;color:var(--accent)}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] button,:root[data-theme="dark"] .file-label,:root[data-theme="dark"] .registry{background:var(--card);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .badge,:root[data-theme="dark"] .note.warn,:root[data-theme="dark"] .live-state.warn{background:#3d3326;color:#f3d9ac;border-color:#836941}
+:root[data-theme="dark"] .status.error{background:#492b36;color:#ffd3db;border-color:#a36473}
+:root[data-theme="dark"] .tooltip{background:#203145;border-color:#526d88;color:var(--ink);box-shadow:0 8px 22px #0005}
+:root[data-theme="dark"] .tooltip .emphasis{border-color:var(--line)}
+:root[data-theme="dark"] .heatmap td.positive{background:#24463e!important}
+:root[data-theme="dark"] .heatmap td.negative{background:#492e3a!important}
+:root[data-theme="dark"] .heatmap td.neutral{background:#263648!important}
+:root[data-theme="dark"] .chart svg [stroke="#eef1f4"]{stroke:var(--line)}
+:root[data-theme="dark"] .chart svg [stroke="#b7c2ce"],:root[data-theme="dark"] .chart svg [stroke="#a6b3c2"]{stroke:#68829a}
+:root[data-theme="dark"] .skip{background:var(--card);color:var(--ink)}
+
+.theme-select{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}.theme-select select{padding:5px 7px;min-height:34px;color:var(--ink);background:var(--card)}
+@media(max-width:560px){.header-right{flex-wrap:wrap}.theme-select select{min-height:40px}}
 </style><style id="table-pagination-style">
 .table-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 0 0;gap:6px 10px;color:var(--muted);font-size:12px}
 .table-pagination .pager-actions{display:flex;gap:6px}
@@ -99,7 +103,7 @@ details.panel>summary{min-height:44px} :focus-visible{outline:2px solid var(--ac
 </style></head>
 <body>
 <a class="skip" href="#main">Ir al contenido</a>
-<header><div class="top"><div class="brand"><span class="monogram" aria-hidden="true">NS</span><div><strong>NSCHEELJE STRATEGY</strong><div class="eyebrow">Portfolio performance</div></div></div><div class="header-right"><div class="last"><span class="muted">Último cierre</span><br><span id="last-date">—</span> <strong id="daily"></strong></div><a class="registry" href="https://github.com/Stronghand42/portfolio-dashboard/commits/main/nav_history.csv" target="_blank" rel="noopener noreferrer" title="Historial de cambios y hashes SHA en GitHub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 4 7v5c0 5 8 9 8 9s8-4 8-9V7z"/><path d="m8 12 3 3 5-6"/></svg>Registro SHA ↗</a></div></div></header>
+<header><div class="top"><div class="brand"><span class="monogram" aria-hidden="true">NS</span><div><strong>NSCHEELJE STRATEGY</strong><div class="eyebrow">Portfolio performance</div></div></div><div class="header-right"><div class="last"><span class="muted">Último cierre</span><br><span id="last-date">—</span> <strong id="daily"></strong></div><a class="registry" href="https://github.com/Stronghand42/portfolio-dashboard/commits/main/nav_history.csv" target="_blank" rel="noopener noreferrer" title="Historial de cambios y hashes SHA en GitHub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 4 7v5c0 5 8 9 8 9s8-4 8-9V7z"/><path d="m8 12 3 3 5-6"/></svg>Registro SHA ↗</a><label class="theme-select" for="theme-mode">Tema <select id="theme-mode"><option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div></div></header>
 <main id="main">
 <div class="intro"><div class="intro-copy"><h1>Rendimiento del portafolio</h1><p>Historial al cierre de mercado, comparado con VOO.</p></div><span id="period-chip" class="period-chip">Esperando datos</span></div>
 <nav class="section-nav" aria-label="Secciones del tablero"><a href="#curva">Rendimiento</a><a href="#resumen">Métricas</a><a href="#meses">Por mes</a><a href="#caidas">Drawdown</a></nav>
@@ -157,6 +161,17 @@ function fmt(v,percent=true){return v===null||!Number.isFinite(v)?'N/D':(percent
 function color(v){return v===null?'neutral':v>0?'positive':v<0?'negative':'neutral';}
 const PortfolioCore={parseCSV,dateTime,validateCSV,target,period,cagr,cadence,risk,monthly,fmt};
 if(typeof module!=='undefined')module.exports=PortfolioCore;
+function resolveTheme(preference,systemDark){
+ return preference==='dark'||preference==='light'?preference:systemDark?'dark':'light';
+}
+function installTheme(root,selector,media,storage){
+ const key='portfolio-ui-theme',valid=['system','light','dark'];let preference='system';
+ try{const value=storage?.getItem(key);if(valid.includes(value))preference=value;}catch{}
+ const apply=()=>{root.dataset.theme=resolveTheme(preference,!!media?.matches);selector.value=preference;};
+ selector.onchange=()=>{preference=valid.includes(selector.value)?selector.value:'system';try{storage?.setItem(key,preference);}catch{}apply();};
+ if(media?.addEventListener)media.addEventListener('change',apply);else if(media?.addListener)media.addListener(apply);
+ apply();
+}
 const TABLE_PAGE_SIZE=100;
 function pageSlice(length,requested,size=TABLE_PAGE_SIZE){
  const pages=Math.max(1,Math.ceil(length/size)),page=Math.max(0,Math.min(pages-1,Number.isFinite(requested)?Math.trunc(requested):0));
@@ -238,9 +253,9 @@ function riskEstimate(data,key,factor,rf){
  const sd=result.vol/100/Math.sqrt(factor),dailyRf=Math.pow(1+rf/100,1/factor)-1;
  return {vol:result.vol,sharpe:sd>1e-12?(mean-dailyRf)/sd*Math.sqrt(factor):null};
 }
-if(typeof module!=='undefined'){module.exports={...PortfolioCore,linePath,pageSlice,riskEstimate,benchmarkDrawdowns,difference,fmtPP,fmtDD,advancedMetrics,relativeMetrics};}
+if(typeof module!=='undefined'){module.exports={...PortfolioCore,linePath,pageSlice,resolveTheme,installTheme,riskEstimate,benchmarkDrawdowns,difference,fmtPP,fmtDD,advancedMetrics,relativeMetrics};}
 if(typeof document!=='undefined'){
- const $=id=>document.getElementById(id);let data=[],warnings=[],range='ALL',customWindow=null,generation=0,controller=null;
+ const $=id=>document.getElementById(id);let themeStorage;try{themeStorage=window.localStorage}catch{}installTheme(document.documentElement,$('theme-mode'),typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null,themeStorage);let data=[],warnings=[],range='ALL',customWindow=null,generation=0,controller=null;
  const set=(id,text)=>{$(id).textContent=text;};
  function metric(id,v,percent=true){set(id,fmt(v,percent));$(id).className='value '+color(v);}
  function status(message,error=false){set('status',message);$('status').className='status'+(error?' error':'');$('status').hidden=!message;$('retry-load').hidden=!(message&&error);}
