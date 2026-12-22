@@ -24,3 +24,18 @@ The dashboard is a renderer, not a source of portfolio data. Keep model executio
 3. Duplicate and stale observations fail without changing the last accepted publication.
 4. Historical-series boundaries, benchmark gaps, and backtest vs live are visible.
 5. Public file and site review confirm that only approved aggregate fields are present.
+
+## Source acceptance fixtures (synthetic; no portfolio inputs)
+
+Use a fixed exchange-zoned clock and explicit observation timestamps. These are test inputs, not proposed historical corrections. Session schedule source: https://www.nyse.com/trade/hours-calendars.
+
+| Scenario | Expected acceptance |
+| --- | --- |
+| Thu 2026-12-24 at 17:59 UTC (12:59 Lima, 12:59 New York) | Pending; shortened session has not closed. |
+| Thu 2026-12-24 at 18:01 UTC, final daily observation explicitly labeled 2026-12-24 | Eligible only if both required series are final and the same session. A close time alone is insufficient. |
+| Fri 2026-12-25 | Closed; no new session row. |
+| Mon 2026-12-28 with a final Thu 2026-12-24 observation only | Pending; never relabel the prior close. |
+| An undated, intraday, stale, or differently adjusted quote | Reject for the requested closing series; do not substitute. |
+| A later re-run finds a contradictory row for an already published date | Preserve original evidence; flag for source review. Apply no automatic date change or revision. |
+
+When a closing observation is missing, a later successful run should be idempotent for the exact session and publication identity. Test both the incomplete-input rejection and the valid exact-session acceptance without using production data or model credentials.
