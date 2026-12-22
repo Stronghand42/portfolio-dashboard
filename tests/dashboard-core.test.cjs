@@ -150,3 +150,10 @@ test('a missing anchor makes fixed-horizon performance partial, but holidays do 
  assert.equal(period(f('2026-11-20','2026-12-21'),'1M',252).partial,false);
  assert.equal(period(f('2026-11-13','2026-12-21'),'ALL',252).partial,false);
 });
+
+test('provenance warning is visible overall and header labels the last published observation',()=>{
+ assert.ok(html.includes('Último registro publicado'));
+ assert.ok(html.includes('id="source-confidence"><strong>Datos pendientes de validación de origen.'));
+ assert.ok(html.includes('La comparación con VOO es provisional.'));
+ assert.ok(!html.includes('Historial al cierre de mercado, comparado con VOO.'));
+});
