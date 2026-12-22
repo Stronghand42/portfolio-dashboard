@@ -178,3 +178,14 @@ test('changing risk settings does not dismiss a failed or pending load',()=>{
  tail(true,{time:Date.now()},86400000,x=>events.push(x),()=>{},()=>{});assert.deepEqual(events,[]);
  tail(false,{time:Date.now()},86400000,x=>events.push(x),()=>{},()=>{});assert.deepEqual(events,['']);
 });
+
+test('focused chart restores the same date after redraw or uses last visible date',()=>{
+ const {chartCursor}=mod.exports,d=[{date:'2026-12-17'},{date:'2026-12-18'},{date:'2026-12-21'}];
+ assert.equal(chartCursor(d,'2026-12-18'),1);
+ assert.equal(chartCursor(d.slice(1),'2026-12-18'),0);
+ assert.equal(chartCursor(d,'2026-12-16'),2);
+ assert.equal(chartCursor(d,null),2);
+ assert.ok(js.includes('focused=document.activeElement===host,previous=host.dataset.cursorDate'));
+ assert.ok(js.includes('host.dataset.cursorDate=row.date'));
+ assert.ok(js.includes("if(focused){tooltip.setAttribute('aria-live','polite');show(cursor);}"));
+});
