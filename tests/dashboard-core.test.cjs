@@ -70,3 +70,27 @@ test('freshness uses the Lima cutoff rather than a rolling seven-day delay',()=>
  assert.equal(freshnessMessage('2026-12-18',time('2026-12-22T00:59:59Z'),252),'');
  assert.ok(freshnessMessage('2026-12-18',time('2026-12-22T01:00:00Z'),252).includes('2026-12-21'));
 });
+test('equity curve does not bridge absent benchmark observations',()=>{
+ const {equitySegments,drawEquityChart}=app.exports;
+ assert.deepEqual(equitySegments([0,null,2,3],i=>i,v=>v),[[[0,0]],[[2,2],[3,3]]]);
+ class Stub {
+  constructor(name){this.name=name;this.attrs={};this.children=[];this.style={}}
+  setAttribute(k,v){this.attrs[k]=v}
+  append(...n){this.children.push(...n)}
+  getBoundingClientRect(){return {width:270}}
+  closest(){return {classList:{add(){}}}}
+ }
+ const previous=globalThis.document;
+ try {
+  globalThis.document={createElementNS:(_,name)=>new Stub(name)};
+  const host=new Stub('host');
+  const graph=drawEquityChart({host,times:[0,864e5,2*864e5,3*864e5],series:[[0,1,2,3],[0,null,2,3]],labels:['Estrategia','VOO'],colors:['#176563','#63768b']});
+  const series=host.children[0].children.filter(n=>n.name==='path'&&'data-equity-series' in n.attrs);
+  const lengths=k=>series.filter(n=>n.attrs['data-equity-series']===String(k)).map(n=>n.attrs['data-point-count']);
+  assert.deepEqual(lengths(0),['4']);
+  assert.deepEqual(lengths(1),['1','2']);
+  assert.ok(graph.w-graph.p.r-graph.p.l>0);
+ } finally {
+  if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+ }
+});
