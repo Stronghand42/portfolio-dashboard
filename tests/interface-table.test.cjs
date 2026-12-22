@@ -214,3 +214,30 @@ test('equity display never bridges missing benchmark values',()=>{
   assert.deepEqual(mod.exports.rangeCSV(d,'performance').split('\n')[2].split(',').slice(2),['','']);
  }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
 });
+
+test('long synthetic histories keep full graph observations and paginated tables',()=>{
+ const {validateCSV,drawEquityChart,pageSlice}=mod.exports,lines=['date,nav,benchmark_nav'];
+ const day=86400000;
+ for(let t=Date.parse('2000-01-01'),i=0;t<Date.parse('2026-12-22');t+=day,i++){
+  const d=new Date(t);if([0,6].includes(d.getUTCDay()))continue;
+  const nav=100*(1+i/10000+.04*Math.sin(i/13)),bench=100*(1+i/20000+.02*Math.cos(i/19));
+  lines.push(d.toISOString().slice(0,10)+','+nav+','+bench);
+ }
+ const d=validateCSV(lines.join('\n')).data;
+ assert.equal(d.length,7036);
+ const old=globalThis.document;
+ class Stub{
+  constructor(name){this.name=name;this.attrs={};this.children=[];this.style={}}
+  setAttribute(k,v){this.attrs[k]=v} append(...n){this.children.push(...n)}
+  getBoundingClientRect(){return {width:1100}} closest(){return {classList:{add(){}}}}
+ }
+ try{
+  globalThis.document={createElementNS:(_,name)=>new Stub(name)};
+  const {svg}=drawEquityChart({host:new Stub('host'),times:d.map(x=>x.time),series:[d.map(x=>x.cum),d.map(x=>(x.bench/d[0].bench-1)*100)],labels:['Estrategia','VOO'],colors:['#176563','#63768b']});
+  const paths=svg.children.filter(n=>n.name==='path'&&'data-equity-series' in n.attrs);
+  assert.equal(paths.length,2);
+  assert.ok(paths.every(n=>Number(n.attrs['data-point-count'])===7036));
+  assert.equal(pageSlice(d.length,0).end,100);
+  assert.equal(pageSlice(d.length,70).end,7036);
+ }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
+});
