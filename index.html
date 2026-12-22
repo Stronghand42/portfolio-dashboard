@@ -254,8 +254,8 @@ function monthly(data,factor=252){
   const end=map.get(key),[y,m]=key.split('-').map(Number),prevKey=new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7);
   const base=map.get(prevKey),firstMonth=key===data[0].date.slice(0,7);
   const expected=monthEndSession(key,factor),priorExpected=monthEndSession(prevKey,factor);
-  const currentIncomplete=expected===null?end===data.at(-1)&&end.time!==Date.UTC(y,m,0):end.time!==expected;
-  const priorIncomplete=!!base&&priorExpected!==null&&base.time!==priorExpected;
+  const currentIncomplete=expected===null||end.time!==expected;
+  const priorIncomplete=!base||priorExpected===null||base.time!==priorExpected;
   return {key,value:base?(end.nav/base.nav-1)*100:firstMonth?(end.nav/data[0].nav-1)*100:null,partial:firstMonth||currentIncomplete||priorIncomplete};
  });
 }
