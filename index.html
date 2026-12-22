@@ -185,7 +185,7 @@ function drawEquityChart({host,times,series,labels,colors,timeZone='UTC',intrada
   const w=Math.max(240,host.getBoundingClientRect().width),compact=w<560,h=compact?340:500;
   const format=v=>(v>0?'+':'')+(Object.is(v,-0)?0:v).toFixed(2)+'%';
   const last=times.length-1;
-  const ending=series.map((s,k)=>({k,value:s[last]})).filter(l=>Number.isFinite(l.value)).map(l=>({...l,text:compact?format(l.value):labels[l.k]+': '+format(l.value)}));
+  const ending=series.map((s,k)=>({k,value:s[last]})).filter(l=>Number.isFinite(l.value)).map(l=>({...l,text:(compact?(l.k===0?'Est.':labels[l.k]):labels[l.k])+': '+format(l.value)}));
   const labelWidth=Math.max(compact?58:118,...ending.map(l=>l.text.length*(compact?5.6:6)+16));
   const p={l:compact?48:58,r:labelWidth+20,t:24,b:38};
   let minimum=0,maximum=0;series.forEach(s=>s.forEach(v=>{if(Number.isFinite(v)){minimum=Math.min(minimum,v);maximum=Math.max(maximum,v);}}));
@@ -218,7 +218,7 @@ function drawEquityChart({host,times,series,labels,colors,timeZone='UTC',intrada
   if(ending.length===2&&ending[1].pos-ending[0].pos<28){ending[0].pos=Math.max(p.t+12,Math.min(ending[0].pos,h-p.b-40));ending[1].pos=Math.max(ending[0].pos+28,Math.min(h-p.b-12,ending[1].pos));}
   ending.forEach(l=>{
     const group=node('g',{class:'equity-end-label','data-equity-label':l.k});group.append(node('title',{},labels[l.k]+': '+format(l.value)));
-    group.append(node('circle',{cx:x(last),cy:l.actual,r:2.5,fill:colors[l.k]}),node('line',{x1:x(last),y1:l.actual,x2:w-p.r+8,y2:l.pos,stroke:colors[l.k],'stroke-width':1}));
+    group.append(node('circle',{cx:x(last),cy:l.actual,r:2.5,fill:colors[l.k]}),node('line',{x1:x(last),y1:l.actual,x2:w-p.r+8,y2:l.pos,stroke:colors[l.k],'stroke-width':1,'stroke-dasharray':l.k?'4 3':'none'}));
     group.append(node('rect',{x:w-p.r+8,y:l.pos-12,width:labelWidth,height:24,rx:1,stroke:colors[l.k],'stroke-width':1}),node('text',{x:w-p.r+16,y:l.pos+4,'font-size':compact?10:11},l.text));svg.append(group);
   });
   return {svg,w,h,p,x,y};
@@ -253,7 +253,7 @@ function riskEstimate(data,key,factor,rf){
  const sd=result.vol/100/Math.sqrt(factor),dailyRf=Math.pow(1+rf/100,1/factor)-1;
  return {vol:result.vol,sharpe:sd>1e-12?(mean-dailyRf)/sd*Math.sqrt(factor):null};
 }
-if(typeof module!=='undefined'){module.exports={...PortfolioCore,linePath,pageSlice,resolveTheme,installTheme,riskEstimate,benchmarkDrawdowns,difference,fmtPP,fmtDD,advancedMetrics,relativeMetrics};}
+if(typeof module!=='undefined'){module.exports={...PortfolioCore,linePath,drawEquityChart,pageSlice,resolveTheme,installTheme,riskEstimate,benchmarkDrawdowns,difference,fmtPP,fmtDD,advancedMetrics,relativeMetrics};}
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);let themeStorage;try{themeStorage=window.localStorage}catch{}installTheme(document.documentElement,$('theme-mode'),typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null,themeStorage);let data=[],warnings=[],range='ALL',customWindow=null,generation=0,controller=null;
  const set=(id,text)=>{$(id).textContent=text;};
