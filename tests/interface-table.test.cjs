@@ -279,3 +279,20 @@ test('unverified historical market calendar cannot certify daily cadence',()=>{
  assert.match(html,/id="metric-cadence"/);
  assert.ok(js.includes("$('metric-cadence').hidden=!cadenceNote"));
 });
+
+test('month and trailing periods identify missing official base or end sessions',()=>{
+ const {validateCSV,monthly,period}=mod.exports;
+ const d=validateCSV('date,nav\n2026-10-30,100\n2026-11-27,95\n2026-12-01,100\n2026-12-14,101\n2026-12-16,103').data;
+ assert.equal(monthly(d,252).find(x=>x.key==='2026-11').partial,true);
+ assert.equal(monthly(d,252).find(x=>x.key==='2026-12').partial,true);
+ assert.equal(period(d,'1D',252).partial,true);
+ const holiday=validateCSV('date,nav\n2026-11-25,100\n2026-11-27,101').data;
+ assert.equal(period(holiday,'1D',252).partial,false);
+});
+test('calendar year end labels last actual session rather than last calendar day',()=>{
+ const {validateCSV,yearWindow}=mod.exports;
+ const d=validateCSV('date,nav\n2026-12-31,100\n2027-01-04,101\n2027-12-31,105').data;
+ assert.equal(yearWindow(d,2027,252).partial,false);
+ const missing=validateCSV('date,nav\n2026-12-30,100\n2027-01-04,101\n2027-12-31,105').data;
+ assert.equal(yearWindow(missing,2027,252).basePartial,true);
+});
