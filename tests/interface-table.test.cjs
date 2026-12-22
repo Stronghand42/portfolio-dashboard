@@ -99,3 +99,11 @@ test('period export contains only visible aggregates and leaves missing benchmar
  assert.equal(f(d,'drawdown',true).split('\n')[2],'2026-12-18,0,');
  assert.equal(f([],'performance'),'');
 });
+test('public dashboard uses its own aggregate CSV and has no third-party loaded assets',()=>{
+ const assets=[...html.matchAll(/<(?:script|img|iframe|link)\b[^>]*(?:src|href)=["']([^"']+)["']/gi)].map(m=>m[1]);
+ assert.deepEqual(assets,[]);
+ const calls=[...js.matchAll(/\bfetch\(\s*(['"])([^'"]+)\1/g)].map(m=>m[2]);
+ assert.deepEqual(calls,['nav_history.csv']);
+ assert.ok(!js.includes('navigator.sendBeacon'));
+ assert.ok(!js.includes('XMLHttpRequest'));
+});
