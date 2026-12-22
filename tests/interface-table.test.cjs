@@ -40,3 +40,14 @@ test('table controls navigate, preserve the current page on refresh, and reset w
  assert.equal(get('chart-table-pager').hidden,true);
  assert.equal(get('chart-table-prev').disabled,true);
 });
+
+test('retry is shown only after a loading error',()=>{
+ const block=js.match(/ function status\(message,error=false\)\{[^\n]+\}/)[0];
+ const elements={status:{},'retry-load':{}};
+ const status=new Function('$','set',block+';return status;')(id=>elements[id],(id,t)=>elements[id].text=t);
+ status('Cargando historial…');assert.equal(elements['retry-load'].hidden,true);assert.equal(elements.status.hidden,false);
+ status('Error de red',true);assert.equal(elements['retry-load'].hidden,false);assert.equal(elements.status.className,'status error');
+ status('Actualizando historial');assert.equal(elements['retry-load'].hidden,true);
+ status('');assert.equal(elements.status.hidden,true);
+ assert.ok(js.includes("$(\'retry-load\').onclick=load"));
+});
