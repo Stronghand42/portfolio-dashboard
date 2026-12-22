@@ -65,3 +65,28 @@ test('theme follows system, honors manual selection, and tolerates blocked stora
  const blocked={dataset:{}};installTheme(blocked,{value:''},null,{getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}});
  assert.equal(blocked.dataset.theme,'light');
 });
+test('mobile closing labels identify each series and do not overlap at equal values',()=>{
+ class Stub{
+  constructor(name,width=270){this.name=name;this.attrs={};this.children=[];this.style={};this.width=width}
+  setAttribute(k,v){this.attrs[k]=v}
+  append(...n){this.children.push(...n)}
+  getBoundingClientRect(){return {width:this.width}}
+  closest(){return {classList:{add(){}}}}
+ }
+ const previous=globalThis.document;
+ try{
+  globalThis.document={createElementNS:(_,name)=>new Stub(name)};
+  for(const width of [270,340,1100]){
+   const host=new Stub('host',width);
+   const g=mod.exports.drawEquityChart({host,times:[0,864e5,2*864e5],series:[[0,10,5],[0,-4,5]],labels:['Estrategia','VOO'],colors:['#176563','#63768b']});
+   const groups=g.svg.children.filter(n=>n.name==='g'&&n.attrs.class==='equity-end-label');
+   const labels=groups.map(n=>n.children.find(x=>x.name==='text').textContent);
+   assert.ok(labels.some(t=>t.startsWith(width<560?'Est.':'Estrategia')));
+   assert.ok(labels.some(t=>t.startsWith('VOO')));
+   const y=groups.map(n=>Number(n.children.find(x=>x.name==='rect').attrs.y));
+   assert.ok(Math.abs(y[0]-y[1])>=28);
+   assert.ok(g.w-g.p.l-g.p.r>80);
+   assert.equal(groups.find(n=>n.attrs['data-equity-label']==='1').children.find(x=>x.name==='line').attrs['stroke-dasharray'],'4 3');
+  }
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
