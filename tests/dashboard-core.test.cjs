@@ -132,3 +132,10 @@ test('gap counting is exact without allocating every absent calendar day',()=>{
  const normal=cadenceReport(f('2026-11-27','2026-12-01'),252);
  assert.equal(normal.missingCount,1);assert.deepEqual(normal.missing,['2026-11-30']);
 });
+test('benchmark note distinguishes missing base, missing values and unverified provenance',()=>{
+ const f=app.exports.benchmarkNotice;
+ assert.equal(f([]),'');
+ assert.ok(f([{bench:null},{bench:100}]).includes('primera fecha'));
+ assert.ok(f([{bench:100},{bench:null}]).includes('incompleto'));
+ assert.ok(f([{bench:100},{bench:101}]).includes('no está validada'));
+});
