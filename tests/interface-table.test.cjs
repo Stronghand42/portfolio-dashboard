@@ -90,3 +90,12 @@ test('mobile closing labels identify each series and do not overlap at equal val
   }
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
+test('period export contains only visible aggregates and leaves missing benchmark blank',()=>{
+ const d=[{date:'2026-12-17',nav:100,bench:100,dd:-2,benchDD:-3},{date:'2026-12-18',nav:105,bench:null,dd:0,benchDD:null},{date:'2026-12-21',nav:110,bench:104,dd:-1,benchDD:-2}];
+ const f=mod.exports.rangeCSV,p=f(d,'performance').split('\n');
+ assert.equal(p[0],'date,portfolio_return_pct,benchmark_return_pct,difference_pp');
+ assert.equal(p[1],'2026-12-17,0,0,0');assert.equal(p[2],'2026-12-18,5,,');assert.equal(p[3],'2026-12-21,10,4,6');
+ assert.equal(f(d,'drawdown',false).split('\n')[0],'date,portfolio_drawdown_pct');
+ assert.equal(f(d,'drawdown',true).split('\n')[2],'2026-12-18,0,');
+ assert.equal(f([],'performance'),'');
+});
