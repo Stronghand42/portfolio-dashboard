@@ -143,3 +143,23 @@ test('automatic published refresh keeps zoom only if both original dates still e
  harness.accept([10,30],'published-auto');assert.equal(harness.zoom(),null);
  harness.set([10,30]);harness.accept([10,30]);assert.equal(harness.zoom(),null);assert.equal(harness.source(),'local');
 });
+test('background reload ignores identical input and an older completion cannot replace the newest load',async()=>{
+ const start=js.indexOf(' async function load(auto=false)'),block=js.slice(start,js.indexOf('\n',start));
+ const accepted=[],requests=[],elements={reload:{disabled:false},status:{classList:{contains(){return false}}}};
+ const deferred=()=>new Promise(resolve=>requests.push(resolve));
+ const harness=new Function('$','location','fetch','status','render','AbortController','setTimeout','clearTimeout','accepted',
+  "let data=[1],generation=0,controller=null,sourceKind='published',lastLiveAttempt=0,lastPublishedText='same';"+
+  "function accept(text,kind){accepted.push([text,kind]);sourceKind='published';}"+block+";return load;"
+ )(
+  id=>elements[id],{protocol:'https:'},deferred,()=>{},()=>{},class{constructor(){this.signal={}}abort(){this.aborted=true}},()=>0,()=>{},accepted
+ );
+ const response=text=>({ok:true,text:async()=>text});
+ let pending=harness(true);requests.shift()(response('same'));await pending;assert.equal(accepted.length,0);
+ pending=harness(true);requests.shift()(response('new'));await pending;assert.deepEqual(accepted,[['new','published-auto']]);
+ const older=harness(true),resolveOlder=requests.shift();
+ const newer=harness(false),resolveNewer=requests.shift();
+ resolveOlder(response('stale'));await older;assert.equal(elements.reload.disabled,true);
+ assert.deepEqual(accepted,[['new','published-auto']]);
+ resolveNewer(response('latest'));await newer;
+ assert.deepEqual(accepted,[['new','published-auto'],['latest','published']]);assert.equal(elements.reload.disabled,false);
+});
