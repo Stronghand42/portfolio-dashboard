@@ -150,6 +150,26 @@ const MARKET_CLOSURES=new Set([
  '2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24',
  '2028-01-17','2028-02-21','2028-04-14','2028-05-29','2028-06-19','2028-07-04','2028-09-04','2028-11-23','2028-12-25'
 ]);
+// The expected publication cutoff is 20:00 in Lima, after market close.
+function expectedSessionAt(nowMs,factor){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(nowMs));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+ let t=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day));
+ if(Number(p.hour)<20)t-=DAY;
+ const key=ms=>new Date(ms).toISOString().slice(0,10);
+ if(factor!==252)return key(t);
+ if(key(t)<MARKET_CALENDAR_START||key(t)>MARKET_CALENDAR_END)return null;
+ while([0,6].includes(new Date(t).getUTCDay())||MARKET_CLOSURES.has(key(t))){
+  t-=DAY;if(key(t)<MARKET_CALENDAR_START)return null;
+ }
+ return key(t);
+}
+function freshnessMessage(last,nowMs,factor){
+ const expected=expectedSessionAt(nowMs,factor);
+ if(!expected)return 'No se puede verificar la fecha del último cierre con el calendario disponible.';
+ if(last<expected)return 'Historial pendiente de actualizar: último cierre '+last+'; se esperaba '+expected+'.';
+ return '';
+}
 function cadenceReport(data,factor){
  const missing=[], extras=[];
  if(!data.length)return {ok:false,missing,extras,unknown:false};
@@ -198,7 +218,7 @@ function monthly(data,factor=252){
 }
 function fmt(v,percent=true){return v===null||!Number.isFinite(v)?'N/D':(percent&&v>0?'+':'')+v.toFixed(2)+(percent?'%':'');}
 function color(v){return v===null?'neutral':v>0?'positive':v<0?'negative':'neutral';}
-const PortfolioCore={parseCSV,dateTime,validateCSV,target,period,cagr,cadence,cadenceReport,cadenceMessage,risk,monthly,fmt};
+const PortfolioCore={parseCSV,dateTime,validateCSV,target,period,cagr,cadence,cadenceReport,cadenceMessage,freshnessMessage,expectedSessionAt,risk,monthly,fmt};
 if(typeof module!=='undefined')module.exports=PortfolioCore;
 function linePath(points){return points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');}
 // Presentation only: every plotted vertex comes from an observed return.
@@ -344,7 +364,7 @@ if(typeof document!=='undefined'){
   const a=riskEstimate(data,'nav',factor,rf),b=riskEstimate(data,'bench',factor,rf);metric('vol',a.vol);$('vol').textContent=fmt(a.vol).replace(/^\+/, '');$('vol').className='value';metric('sharpe',a.sharpe,false);set('bvol',fmt(b.vol).replace(/^\+/, ''));set('bsharpe',fmt(b.sharpe,false));$('vol-badge').hidden=n>=60;$('sharpe-badge').hidden=n>=60;$('vol-observed').hidden=n<60;$('sharpe-observed').hidden=n<60;const benchDD=benchmarkDrawdowns(data);data.forEach((d,i)=>d.benchDD=benchDD[i]);const completeBench=benchDD.every(v=>v!==null);set('bdd',completeBench?fmt(Math.min(...benchDD))+' / '+fmt(benchDD.at(-1)):'N/D');$('compare-dd').disabled=!completeBench;if(!completeBench)$('compare-dd').checked=false;set('dd-note',completeBench?'Máximos desde el inicio del historial':'VOO: historial incompleto');set('sample-note',`${n} retornos observados · ${days} días · Factor anual: ${factor} · Tasa libre de riesgo: ${rf.toFixed(2)}%`);set('annual-note',days<365?'Anualización hipotética: extrapola el ritmo observado a un año. No es una rentabilidad anual obtenida ni una predicción. Con pocos datos puede variar de forma considerable.':'CAGR calculado para el historial completo. Volatilidad y Sharpe son estimaciones históricas, no pronósticos.');
   $('trailing').replaceChildren();for(const [tf,label]of [['1W','1 Semana'],['1M','1 Mes'],['3M','3 Meses'],['6M','6 Meses'],['1Y','1 Año'],['YTD','YTD']]){const p=period(data,tf),item=document.createElement('div'),title=document.createElement('span'),value=document.createElement('strong');title.textContent=label;title.className='label';value.textContent=p.partial&&tf!=='YTD'?'N/D':fmt(p.return)+(p.partial?'*':'');value.className=color(p.partial&&tf!=='YTD'?null:p.return);item.append(title,value);$('trailing').append(item);}
   const months=monthly(data,factor),years=[...new Set(data.map(d=>d.date.slice(0,4)))].sort().reverse();tableRows('monthly',years.map(year=>{const cells=[year];for(let m=1;m<=12;m++){const item=months.find(d=>d.key===year+'-'+String(m).padStart(2,'0'));cells.push({text:item?fmt(item.value)+(item.partial?'*':''):'—',cls:item?color(item.value):'neutral',heat:item?.value??null});}const ys=data.filter(d=>d.date.startsWith(year)),prior=data.filter(d=>d.date<year+'-01-01').at(-1),base=prior??ys[0],v=(ys.at(-1).nav/base.nav-1)*100;cells.push({text:fmt(v)+(!prior||ys.at(-1).date<year+'-12-31'?'*':''),cls:color(v),heat:v});return cells;}));tableRows('recent',data.slice(-8).reverse().map(d=>[d.date,{text:fmt(d.cum),cls:color(d.cum)},{text:fmt(d.daily),cls:color(d.daily)},{text:fmt(d.dd),cls:color(d.dd)},fmt(first.bench!==null&&d.bench!==null?(d.bench/first.bench-1)*100:null)]));
-  const cadenceWarning=cadenceMessage(cadenceReport(data,factor));set('cadence-status',cadenceWarning);$('cadence-status').hidden=!cadenceWarning;const notes=[...warnings];if(cadenceWarning)notes.push(cadenceWarning);if(n<2)notes.push('Volatilidad y Sharpe requieren dos retornos.');set('diagnostics',notes.length?notes.join('\n'):'Serie validada. Los indicadores se calculan desde el NAV.');$('diagnostics').style.whiteSpace='pre-line';$('download').disabled=false;const age=Math.floor((Date.now()-last.time)/DAY);status(age>7?`Último cierre de hace ${age} días. Comprueba la actualización de la fuente.`:'');renderAdvanced();renderRange();
+  const cadenceWarning=cadenceMessage(cadenceReport(data,factor));set('cadence-status',cadenceWarning);$('cadence-status').hidden=!cadenceWarning;const notes=[...warnings];if(cadenceWarning)notes.push(cadenceWarning);if(n<2)notes.push('Volatilidad y Sharpe requieren dos retornos.');set('diagnostics',notes.length?notes.join('\n'):'Serie validada. Los indicadores se calculan desde el NAV.');$('diagnostics').style.whiteSpace='pre-line';$('download').disabled=false;status(freshnessMessage(last.date,Date.now(),factor));renderAdvanced();renderRange();
  }
  function accept(text){const parsed=validateCSV(text);data=parsed.data;warnings=parsed.warnings;customWindow=null;render();}
  async function load(){const ticket=++generation;controller?.abort();controller=new AbortController();const active=controller;if(location.protocol==='file:'){status('Abre el CSV desde «Configuración de datos» para ver el historial.');return;}status('Cargando historial…');$('reload').disabled=true;const timeout=setTimeout(()=>active.abort(),15000);try{const response=await fetch('nav_history.csv',{cache:'no-cache',signal:active.signal});if(!response.ok)throw Error('No se pudo cargar el CSV (HTTP '+response.status+').');const text=await response.text();if(text.length>10000000)throw Error('CSV demasiado grande; límite de 10 MB.');if(ticket===generation)accept(text);}catch(e){if(ticket===generation)status((e.name==='AbortError'?'La carga excedió 15 segundos.':e.message)+(data.length?' Se conserva el último historial válido.':' Revisa «Configuración de datos».'),true);}finally{clearTimeout(timeout);if(ticket===generation)$('reload').disabled=false;}}
