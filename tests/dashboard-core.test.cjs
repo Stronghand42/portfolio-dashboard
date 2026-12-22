@@ -122,3 +122,13 @@ test('live date guard recognizes NY session time, DST and early closures',()=>{
  assert.equal(f('2026-11-26',t('2026-11-26T17:00:00Z')),'');
  assert.equal(f('2026-12-21',t('2026-12-22T12:00:00Z')),'');
 });
+test('gap counting is exact without allocating every absent calendar day',()=>{
+ const d=f('1900-01-01','9999-12-31'),n=(d[1].time-d[0].time)/864e5-1;
+ const report=cadenceReport(d,365.25);
+ assert.equal(report.ok,false);
+ assert.equal(report.missingCount,n);
+ assert.equal(report.missing.length,10);
+ assert.ok(app.exports.cadenceMessage(report).includes(String(n)));
+ const normal=cadenceReport(f('2026-11-27','2026-12-01'),252);
+ assert.equal(normal.missingCount,1);assert.deepEqual(normal.missing,['2026-11-30']);
+});
