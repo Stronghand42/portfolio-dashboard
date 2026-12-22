@@ -241,3 +241,19 @@ test('long synthetic histories keep full graph observations and paginated tables
   assert.equal(pageSlice(d.length,70).end,7036);
  }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
 });
+
+test('difference guide stays distinct from the chart background in both themes',()=>{
+ const line=js.match(/const gap=svgNode\('line',\{([^}]+)\}\)/)[1];
+ assert.ok(line.includes("class:'comparison-gap'"));
+ assert.ok(line.includes("stroke:'var(--muted)'"));
+ const opacity=Number(line.match(/'stroke-opacity':'([^']+)'/)[1]);
+ const roots=[...html.matchAll(/:root(?:\[data-theme="dark"\])?\{([^}]+)\}/g)].map(m=>m[1]).filter(s=>s.includes('--card:')&&s.includes('--muted:'));
+ const light=roots.at(-2),dark=roots.at(-1);
+ const rgb=s=>s.match(/../g).map(x=>parseInt(x,16));
+ const luminance=arr=>arr.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+ for(const theme of [light,dark]){
+  const bg=rgb(theme.match(/--card:#([0-9a-f]{6})/)[1]),fg=rgb(theme.match(/--muted:#([0-9a-f]{6})/)[1]);
+  const a=luminance(bg),b=luminance(fg.map((x,i)=>x*opacity+bg[i]*(1-opacity)));
+  assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=3);
+ }
+});
