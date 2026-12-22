@@ -151,6 +151,19 @@ const MARKET_CLOSURES=new Set([
  '2028-01-17','2028-02-21','2028-04-14','2028-05-29','2028-06-19','2028-07-04','2028-09-04','2028-11-23','2028-12-25'
 ]);
 // The expected publication cutoff is 20:00 in Lima, after market close.
+// A live upload cannot represent a future session or today's final session before it ends.
+// GitHub commit time provenance is a separate check; this guard only knows when the page loads.
+const MARKET_EARLY_CLOSES=new Set(['2026-11-27','2026-12-24','2027-11-26','2028-07-03','2028-11-24']);
+function liveTimingIssue(lastDate,nowMs){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(nowMs));
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value])),today=p.year+'-'+p.month+'-'+p.day;
+ if(lastDate>today)return 'La fuente contiene una fecha posterior al día bursátil actual; no se acepta como cierre real.';
+ if(lastDate!==today||today<MARKET_CALENDAR_START||today>MARKET_CALENDAR_END)return '';
+ const weekday=new Date(today+'T00:00:00Z').getUTCDay();
+ if(weekday===0||weekday===6||MARKET_CLOSURES.has(today))return '';
+ const close=MARKET_EARLY_CLOSES.has(today)?13:16;
+ return Number(p.hour)<close?'La fila de hoy está disponible antes del cierre oficial. Se espera el cierre definitivo.':'';
+}
 function expectedSessionAt(nowMs,factor){
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(nowMs));
  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
@@ -228,7 +241,7 @@ function monthly(data,factor=252){
 }
 function fmt(v,percent=true){return v===null||!Number.isFinite(v)?'N/D':(percent&&v>0?'+':'')+v.toFixed(2)+(percent?'%':'');}
 function color(v){return v===null?'neutral':v>0?'positive':v<0?'negative':'neutral';}
-const PortfolioCore={parseCSV,dateTime,validateCSV,target,period,yearWindow,cagr,cadence,cadenceReport,cadenceMessage,freshnessMessage,expectedSessionAt,risk,monthly,fmt};
+const PortfolioCore={parseCSV,dateTime,validateCSV,target,period,yearWindow,cagr,cadence,cadenceReport,cadenceMessage,freshnessMessage,expectedSessionAt,liveTimingIssue,risk,monthly,fmt};
 if(typeof module!=='undefined')module.exports=PortfolioCore;
 function linePath(points){return points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');}
 // Presentation only: every plotted vertex comes from an observed return.
@@ -388,8 +401,8 @@ if(typeof document!=='undefined'){
   const months=monthly(data,factor),years=[...new Set(data.map(d=>d.date.slice(0,4)))].sort().reverse();tableRows('monthly',years.map(year=>{const cells=[year];for(let m=1;m<=12;m++){const item=months.find(d=>d.key===year+'-'+String(m).padStart(2,'0'));cells.push({text:item?fmt(item.value)+(item.partial?'*':''):'—',cls:item?color(item.value):'neutral',heat:item?.value??null});}const annual=yearWindow(data,year,factor),v=annual.return;cells.push({text:fmt(v)+(annual.partial?'*':''),cls:color(v),heat:v});return cells;}));tableRows('recent',data.slice(-8).reverse().map(d=>[d.date,{text:fmt(d.cum),cls:color(d.cum)},{text:fmt(d.daily),cls:color(d.daily)},{text:fmt(d.dd),cls:color(d.dd)},fmt(first.bench!==null&&d.bench!==null?(d.bench/first.bench-1)*100:null)]));
   const cadenceWarning=cadenceMessage(cadenceReport(data,factor));set('cadence-status',cadenceWarning);$('cadence-status').hidden=!cadenceWarning;const notes=[...warnings];if(cadenceWarning)notes.push(cadenceWarning);if(n<2)notes.push('Volatilidad y Sharpe requieren dos retornos.');set('diagnostics',notes.length?notes.join('\n'):'Serie validada. Los indicadores se calculan desde el NAV.');$('diagnostics').style.whiteSpace='pre-line';$('download').disabled=false;status(freshnessMessage(last.date,Date.now(),factor));renderAdvanced();renderRange();
  }
- function accept(text){const parsed=validateCSV(text);data=parsed.data;warnings=parsed.warnings;customWindow=null;render();}
- async function load(){const ticket=++generation;controller?.abort();controller=new AbortController();const active=controller;if(location.protocol==='file:'){status('Abre el CSV desde «Configuración de datos» para ver el historial.');return;}status('Cargando historial…');$('reload').disabled=true;const timeout=setTimeout(()=>active.abort(),15000);try{const response=await fetch('nav_history.csv',{cache:'no-cache',signal:active.signal});if(!response.ok)throw Error('No se pudo cargar el CSV (HTTP '+response.status+').');const text=await response.text();if(text.length>10000000)throw Error('CSV demasiado grande; límite de 10 MB.');if(ticket===generation)accept(text);}catch(e){if(ticket===generation)status((e.name==='AbortError'?'La carga excedió 15 segundos.':e.message)+(data.length?' Se conserva el último historial válido.':' Revisa «Configuración de datos».'),true);}finally{clearTimeout(timeout);if(ticket===generation)$('reload').disabled=false;}}
+ function accept(text,source='manual'){const parsed=validateCSV(text);if(source==='live'){const issue=liveTimingIssue(parsed.data.at(-1).date,Date.now());if(issue)throw Error(issue);}data=parsed.data;warnings=parsed.warnings;customWindow=null;render();}
+ async function load(){const ticket=++generation;controller?.abort();controller=new AbortController();const active=controller;if(location.protocol==='file:'){status('Abre el CSV desde «Configuración de datos» para ver el historial.');return;}status('Cargando historial…');$('reload').disabled=true;const timeout=setTimeout(()=>active.abort(),15000);try{const response=await fetch('nav_history.csv',{cache:'no-cache',signal:active.signal});if(!response.ok)throw Error('No se pudo cargar el CSV (HTTP '+response.status+').');const text=await response.text();if(text.length>10000000)throw Error('CSV demasiado grande; límite de 10 MB.');if(ticket===generation)accept(text,'live');}catch(e){if(ticket===generation)status((e.name==='AbortError'?'La carga excedió 15 segundos.':e.message)+(data.length?' Se conserva el último historial válido.':' Revisa «Configuración de datos».'),true);}finally{clearTimeout(timeout);if(ticket===generation)$('reload').disabled=false;}}
  $('reload').onclick=load;$('frequency').onchange=()=>{if(data.length)render();};$('rf').onchange=()=>{const input=$('rf');if(!input.checkValidity()||input.value===''){input.reportValidity();input.value='0';}if(data.length)render();};document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{range=b.dataset.range;customWindow=null;renderRange();});$('compare-dd').onchange=()=>{if(data.length)renderDrawdown(selectedWindow().selected);};
  $('reset-zoom').onclick=()=>{customWindow=null;renderRange();};$('mar').onchange=()=>{const input=$('mar');if(!input.checkValidity()||input.value===''){input.reportValidity();input.value='0';}if(data.length)renderAdvanced();};
  $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const ticket=++generation;controller?.abort();$('reload').disabled=false;try{if(f.size>10000000)throw Error('CSV demasiado grande; límite de 10 MB.');status('Validando historial…');const text=await f.text();if(ticket===generation)accept(text);}catch(err){if(ticket===generation)status(err.message+(data.length?' Se conserva el último historial válido.':''),true);}finally{e.target.value='';}};
