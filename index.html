@@ -194,6 +194,21 @@ function expectedMonthEnd(key,kind){
  while([0,6].includes(new Date(t).getUTCDay())||MARKET_CLOSURES.has(d)){t-=DAY;d=new Date(t).toISOString().slice(0,10);}
  return d<MARKET_CALENDAR_START?null:d;
 }
+function compactDateLabel(date,includeYear=false){
+ if(!date)return '—';
+ const [year,month,day]=date.split('-');
+ return day+'/'+month+(includeYear?'/'+year.slice(-2):'');
+}
+function drawdownTimeTicks(start,end,plotWidth){
+ const span=end-start;
+ const first=new Date(start).toISOString().slice(0,10),last=new Date(end).toISOString().slice(0,10);
+ const crossYear=first.slice(0,4)!==last.slice(0,4),long=span>150*DAY;
+ const count=span?Math.max(2,Math.min(5,Math.floor(plotWidth/(crossYear&&!long?105:85))+1,Math.floor(span/DAY)+1)):1;
+ return Array.from({length:count},(_,j)=>{
+  const fraction=count===1?0:j/(count-1),date=new Date(start+span*fraction).toISOString().slice(0,10);
+  return {fraction,label:long?date.slice(5,7)+'/'+date.slice(0,4):compactDateLabel(date,crossYear)};
+ });
+}
 function boundaryIdentity(from,to,baseExpected,endExpected){
  const basePartial=baseExpected===null||from!==baseExpected,endPartial=endExpected===null||to!==endExpected;
  const messages=[];
@@ -202,7 +217,7 @@ function boundaryIdentity(from,to,baseExpected,endExpected){
  if(endExpected===null)messages.push('Cierre de calendario no verificado');
  else if(endPartial)messages.push('Cierre esperado: '+endExpected);
  return {from,to,basePartial,endPartial,partial:basePartial||endPartial,
-  detail:(from?from.slice(5).replace('-','/'):'—')+' → '+(to?to.slice(5).replace('-','/'):'—'),
+  detail:compactDateLabel(from,!!(from&&to&&from.slice(0,4)!==to.slice(0,4)))+' → '+compactDateLabel(to,!!(from&&to&&from.slice(0,4)!==to.slice(0,4))),
   description:'Registros: '+(from??'sin base')+' → '+(to??'sin cierre')+(messages.length?' · '+messages.join(' · '):' · Límites del calendario presentes')};
 }
 function monthlyBoundaryInfo(data,kind){
@@ -372,7 +387,7 @@ function customDateWindow(data,start,end){
  return {window:[selected[0].time,selected.at(-1).time],first:selected[0].date,last:selected.at(-1).date};
 }
 function chartCursor(selected,previous){const index=selected.findIndex(d=>d.date===previous);return index<0?Math.max(0,selected.length-1):index;}
-if(typeof module!=='undefined'){module.exports={...PortfolioCore,expectedMonthEnd,monthlyBoundaryInfo,annualBoundaryInfo,ytdBoundary,customDateWindow,sourceReviewLabels,periodFilename,linePath,drawEquityChart,chartCursor,canAutoRefresh,checkCaption,sourceCaption,rangeCSV,pageSlice,resolveTheme,installTheme,riskEstimate,benchmarkDrawdowns,difference,fmtPP,fmtDD,advancedMetrics,relativeMetrics};}
+if(typeof module!=='undefined'){module.exports={...PortfolioCore,compactDateLabel,drawdownTimeTicks,expectedMonthEnd,monthlyBoundaryInfo,annualBoundaryInfo,ytdBoundary,customDateWindow,sourceReviewLabels,periodFilename,linePath,drawEquityChart,chartCursor,canAutoRefresh,checkCaption,sourceCaption,rangeCSV,pageSlice,resolveTheme,installTheme,riskEstimate,benchmarkDrawdowns,difference,fmtPP,fmtDD,advancedMetrics,relativeMetrics};}
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);let themeStorage;try{themeStorage=window.localStorage}catch{}installTheme(document.documentElement,$('theme-mode'),typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null,themeStorage);let data=[],warnings=[],range='ALL',customWindow=null,generation=0,controller=null,sourceKind='pending',lastLiveAttempt=0,lastPublishedText=null,localTicket=null,rangeDraft=false;
  const set=(id,text)=>{$(id).textContent=text;};
@@ -415,7 +430,7 @@ if(typeof document!=='undefined'){
    const span=selected.at(-1).time-base.time;x=i=>p.l+(span?(selected[i].time-base.time)/span:0)*(w-p.l-p.r);y=v=>p.t+(high-v)/(high-low)*(h-p.t-p.b);
    for(let j=0;j<5;j++){const v=low+(high-low)*j/4;svg.append(svgNode('line',{x1:p.l,x2:w-p.r,y1:y(v),y2:y(v),stroke:'#eef1f4'}),svgNode('text',{x:w-p.r+8,y:y(v)+3,fill:'#8792a2','text-anchor':'start','font-size':10},v.toFixed(high-low<2?2:1)+'%'));}
    svg.append(svgNode('line',{x1:p.l,x2:w-p.r,y1:y(0),y2:y(0),stroke:'#b7c2ce','stroke-width':1,'stroke-dasharray':'3 3'}));
-   const ticks=Math.min(width<560?3:5,selected.length);for(let j=0;j<ticks;j++){const i=Math.round(j*(selected.length-1)/Math.max(1,ticks-1));svg.append(svgNode('text',{x:x(i),y:h-9,fill:'#677486','text-anchor':j===0?'start':j===ticks-1?'end':'middle','font-size':10},span>150*DAY?selected[i].date.slice(0,7):selected[i].date.slice(5)));}
+   const ticks=drawdownTimeTicks(base.time,selected.at(-1).time,w-p.l-p.r);ticks.forEach(({fraction,label},j)=>svg.append(svgNode('text',{x:p.l+fraction*(w-p.l-p.r),y:h-9,fill:'#677486','text-anchor':j===0?'start':j===ticks.length-1?'end':'middle','font-size':10},label)));
    const defs=svgNode('defs'),grad=svgNode('linearGradient',{id:id+'-fill',x1:0,x2:0,y1:0,y2:1});grad.append(svgNode('stop',{offset:'0%','stop-color':ink(0),'stop-opacity':'.08'}),svgNode('stop',{offset:'100%','stop-color':ink(0),'stop-opacity':'.01'}));defs.append(grad);svg.append(defs);
    series.forEach((s,k)=>{let segments=[],segment=[];s.forEach((v,i)=>{if(v===null){if(segment.length)segments.push(segment);segment=[];}else segment.push([x(i),y(v)]);});if(segment.length)segments.push(segment);segments.forEach(points=>{const path=linePath(points);if(k===0&&points.length>1)svg.append(svgNode('path',{d:path+` L${points.at(-1)[0]},${y(0)} L${points[0][0]},${y(0)} Z`,fill:`url(#${id}-fill)`}));svg.append(svgNode('path',{d:path,fill:'none',stroke:ink(k),'stroke-width':k===0?1.8:1.25,'stroke-dasharray':k===1?'4 3':'none','stroke-linecap':'round','stroke-linejoin':'round'}));if(points.length===1)svg.append(svgNode('circle',{cx:points[0][0],cy:points[0][1],r:2.5,fill:ink(k)}));});});
   }
