@@ -51,3 +51,17 @@ test('retry is shown only after a loading error',()=>{
  status('');assert.equal(elements.status.hidden,true);
  assert.ok(js.includes("$(\'retry-load\').onclick=load"));
 });
+test('theme follows system, honors manual selection, and tolerates blocked storage',()=>{
+ const {resolveTheme,installTheme}=mod.exports;
+ assert.equal(resolveTheme('dark',false),'dark');
+ assert.equal(resolveTheme('invalid',false),'light');
+ const root={dataset:{}},selector={value:''},media={matches:true,addEventListener(n,f){this.change=f}};
+ const storage={value:'system',getItem(){return this.value},setItem(k,v){this.value=v}};
+ installTheme(root,selector,media,storage);
+ assert.equal(root.dataset.theme,'dark');
+ selector.value='light';selector.onchange();assert.equal(root.dataset.theme,'light');assert.equal(storage.value,'light');
+ media.change();assert.equal(root.dataset.theme,'light');
+ selector.value='system';selector.onchange();media.matches=false;media.change();assert.equal(root.dataset.theme,'light');
+ const blocked={dataset:{}};installTheme(blocked,{value:''},null,{getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}});
+ assert.equal(blocked.dataset.theme,'light');
+});
