@@ -125,5 +125,21 @@ test('local files are labeled as unpublished and a failed file does not change t
  harness.accept('valid','published');assert.equal(harness.source(),'published');
  assert.throws(()=>harness.accept('invalid'),/invalid/);assert.equal(harness.source(),'published');
  harness.accept('valid');assert.equal(harness.source(),'local');
- assert.ok(js.includes("accept(text,'published')"));
+ assert.ok(js.includes("accept(text,background?'published-auto':'published')"));
+});
+test('automatic refresh skips hidden tabs, busy requests and local previews',()=>{
+ const gate=mod.exports.canAutoRefresh;
+ assert.equal(gate('published',true,false,300000,0),true);
+ assert.equal(gate('local',true,false,999999,0),false);
+ assert.equal(gate('published',false,false,999999,0),false);
+ assert.equal(gate('published',true,true,999999,0),false);
+ assert.equal(gate('published',true,false,299999,0),false);
+ assert.ok(js.includes("document.addEventListener('visibilitychange',maybeRefresh)"));
+});
+test('automatic published refresh keeps zoom only if both original dates still exist',()=>{
+ const block=js.match(/ function accept\(text,kind='local'\)\{[^\n]+\}/)[0];
+ const harness=new Function('validateCSV','render',"let data=[],sourceKind='pending',warnings=[],customWindow=[10,20];"+block+";return {accept,source:()=>sourceKind,zoom:()=>customWindow,set:x=>{customWindow=x;}};")(input=>({data:input.map(time=>({time})),warnings:[]}),()=>{});
+ harness.accept([10,20,30],'published-auto');assert.equal(harness.source(),'published');assert.deepEqual(harness.zoom(),[10,20]);
+ harness.accept([10,30],'published-auto');assert.equal(harness.zoom(),null);
+ harness.set([10,30]);harness.accept([10,30]);assert.equal(harness.zoom(),null);assert.equal(harness.source(),'local');
 });
