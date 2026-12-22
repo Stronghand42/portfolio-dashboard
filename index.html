@@ -109,6 +109,20 @@ details.panel>summary{min-height:44px} :focus-visible{outline:2px solid var(--ac
 }
 #monthly-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:850px){.monthly-scroll-hint{display:block}}
+</style><style id="interaction-targets">
+.compare-toggle{min-height:34px;padding:4px 7px;gap:8px;border:1px solid var(--line);border-radius:6px}
+.compare-toggle input{width:18px;height:18px}
+.compare-toggle:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+#caidas a[href="#curva"]{display:inline-flex;align-items:center;min-height:34px;text-underline-offset:3px;color:var(--accent)}
+.custom-range summary,.chart-table summary{min-height:34px;padding:8px 4px;line-height:1.5}
+@media(max-width:560px){
+ .equity-panel .ranges button,.compare-toggle,#caidas a[href="#curva"],.custom-range summary,.chart-table summary,#reset-zoom,.tools button,.tools select,.tools .file-label,.tools input[type=number],.range-form input[type=date],.range-form button{min-height:44px}
+ .compare-toggle{font-size:12px;padding:6px 10px}
+ .chart-hint #reset-zoom{font-size:12px;padding:8px 10px}
+ .range-form label{flex:1 1 126px}
+ .custom-range summary,.chart-table summary{font-size:12px;padding:12px 4px}
+ #caidas a[href="#curva"]{padding:6px 2px}
+}
 </style><style id="source-label-style">
 .abc-source{display:flex;align-items:flex-end;flex-direction:column;gap:5px}
 .source-badge{font-size:11px;color:var(--muted);font-weight:600;max-width:100%;text-align:right}
