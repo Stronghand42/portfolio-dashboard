@@ -55,3 +55,18 @@ test('missing benchmark is never filled in',()=>{
  assert.equal(relativeMetrics(data,252).beta,null);
  assert.ok(warnings.some(w=>w.includes('Benchmark')));
 });
+
+
+test('freshness uses the Lima cutoff rather than a rolling seven-day delay',()=>{
+ const {expectedSessionAt,freshnessMessage}=app.exports;
+ const time=Date.parse;
+ assert.equal(expectedSessionAt(time('2026-12-22T00:59:59Z'),252),'2026-12-18');
+ assert.equal(expectedSessionAt(time('2026-12-22T01:00:00Z'),252),'2026-12-21');
+ assert.equal(expectedSessionAt(time('2026-11-27T02:00:00Z'),252),'2026-11-25');
+ assert.equal(expectedSessionAt(time('2026-11-28T01:01:00Z'),252),'2026-11-27');
+ assert.equal(expectedSessionAt(time('2026-12-21T02:00:00Z'),252),'2026-12-18');
+ assert.equal(expectedSessionAt(time('2026-12-20T02:00:00Z'),365.25),'2026-12-19');
+ assert.equal(expectedSessionAt(time('2029-01-03T02:00:00Z'),252),null);
+ assert.equal(freshnessMessage('2026-12-18',time('2026-12-22T00:59:59Z'),252),'');
+ assert.ok(freshnessMessage('2026-12-18',time('2026-12-22T01:00:00Z'),252).includes('2026-12-21'));
+});
