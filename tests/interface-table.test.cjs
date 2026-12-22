@@ -189,3 +189,28 @@ test('focused chart restores the same date after redraw or uses last visible dat
  assert.ok(js.includes('host.dataset.cursorDate=row.date'));
  assert.ok(js.includes("if(focused){tooltip.setAttribute('aria-live','polite');show(cursor);}"));
 });
+
+test('equity display never bridges missing benchmark values',()=>{
+ class Stub{
+  constructor(name){this.name=name;this.attrs={};this.children=[];this.style={}}
+  setAttribute(k,v){this.attrs[k]=v}
+  append(...n){this.children.push(...n)}
+  getBoundingClientRect(){return {width:390}}
+  closest(){return {classList:{add(){}}}}
+ }
+ const old=globalThis.document;
+ try{
+  globalThis.document={createElementNS:(_,name)=>new Stub(name)};
+  const chart=values=>mod.exports.drawEquityChart({host:new Stub('host'),times:values.map((_,i)=>i*864e5),series:[values.map((_,i)=>i),values],labels:['Estrategia','VOO'],colors:['#176563','#63768b']}).svg.children.filter(n=>n.attrs['data-equity-series']==='1');
+  const split=chart([0,1,null,3,4]);
+  assert.equal(split.length,2);
+  assert.ok(split.every(n=>n.name==='path'&&n.attrs['data-point-count']==='2'));
+  assert.equal((split[0].attrs.d.match(/L/g)||[]).length,1);
+  assert.equal((split[1].attrs.d.match(/L/g)||[]).length,1);
+  const isolated=chart([0,null,2]);assert.equal(isolated.length,2);
+  assert.ok(isolated.every(n=>n.name==='circle'));
+  assert.equal(chart([null,null,null]).length,0);
+  const d=[{date:'2026-12-17',nav:100,bench:100},{date:'2026-12-18',nav:101,bench:null},{date:'2026-12-21',nav:102,bench:103}];
+  assert.deepEqual(mod.exports.rangeCSV(d,'performance').split('\n')[2].split(',').slice(2),['','']);
+ }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
+});
