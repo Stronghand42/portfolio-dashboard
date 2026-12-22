@@ -253,9 +253,13 @@ function drawEquityChart({host,times,series,labels,colors,timeZone='UTC',intrada
     svg.append(node('text',{'data-time-tick':'',x:p.l+fraction*plotWidth,y:h-12,'font-size':11,'text-anchor':j===0?'start':j===ticks-1?'end':'middle'},dateFormat.format(new Date(times[0]+span*fraction))));
   }
   series.forEach((values,k)=>{
-    const vertices=[];values.forEach((value,i)=>{if(Number.isFinite(value))vertices.push([x(i),y(value)]);});
-    if(vertices.length)svg.append(node('path',{d:linePath(vertices),fill:'none',stroke:colors[k],'stroke-width':k?1.2:1.7,'stroke-dasharray':k?'5 4':'none','stroke-linecap':'round','stroke-linejoin':'round','data-equity-series':k,'data-point-count':vertices.length}));
-    if(vertices.length===1)svg.append(node('circle',{cx:vertices[0][0],cy:vertices[0][1],r:2.5,fill:colors[k]}));
+    let vertices=[];
+    const flush=()=>{
+      if(vertices.length>1)svg.append(node('path',{d:linePath(vertices),fill:'none',stroke:colors[k],'stroke-width':k?1.2:1.7,'stroke-dasharray':k?'5 4':'none','stroke-linecap':'round','stroke-linejoin':'round','data-equity-series':k,'data-point-count':vertices.length}));
+      else if(vertices.length===1)svg.append(node('circle',{cx:vertices[0][0],cy:vertices[0][1],r:2.5,fill:colors[k],'data-equity-series':k,'data-point-count':1}));
+      vertices=[];
+    };
+    values.forEach((value,i)=>{if(Number.isFinite(value))vertices.push([x(i),y(value)]);else flush();});flush();
   });
   ending.forEach(l=>{l.actual=y(l.value);l.pos=Math.max(p.t+12,Math.min(h-p.b-12,l.actual));});
   ending.sort((a,b)=>a.pos-b.pos);
