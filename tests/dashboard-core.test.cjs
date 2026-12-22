@@ -1,0 +1,57 @@
+// Run with node --test tests/dashboard-core.test.cjs
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const {test} = require('node:test');
+const html = readFileSync(join(__dirname,'..','index.html'),'utf8');
+const app = {exports:{}};
+new Function('module',html.match(/<script>([\s\S]+?)<\/script>/)[1])(app);
+const {validateCSV,cadence,cadenceReport,riskEstimate,relativeMetrics,monthly,period} = app.exports;
+const f = (...dates) => dates.map((date,i)=>({date,time:Date.parse(date),nav:100+i+i*i/10,bench:100+i/2}));
+test('Thanksgiving is not a session; the shortened Friday is',()=>{
+ const d=f('2026-11-25','2026-11-27','2026-11-30');
+ assert.equal(cadence(d,252),true);
+ assert.ok(Number.isFinite(riskEstimate(d,'nav',252,0).sharpe));
+});
+test('flag a supplied non-session row',()=>{
+ assert.deepEqual(cadenceReport(f('2026-11-25','2026-11-26','2026-11-27'),252).extras,['2026-11-26']);
+});
+test('missing Monday prevents single-session risk metrics',()=>{
+ const d=f('2026-11-27','2026-12-01','2026-12-02');
+ assert.deepEqual(cadenceReport(d,252).missing,['2026-11-30']);
+ assert.equal(riskEstimate(d,'nav',252,0).sharpe,null);
+ assert.equal(relativeMetrics(d,252).beta,null);
+});
+test('market weekends are not gaps',()=>assert.equal(cadence(f('2026-12-04','2026-12-07'),252),true));
+test('calendar days require weekends',()=>{
+ assert.equal(cadence(f('2026-12-04','2026-12-05','2026-12-06'),365.25),true);
+ assert.equal(cadence(f('2026-12-04','2026-12-06'),365.25),false);
+});
+test('calendar verification ends after 2028',()=>assert.equal(cadenceReport(f('2029-01-02','2029-01-03'),252).unknown,true));
+test('weekend month-end resolves to the final session',()=>{
+ const d=f('2026-09-30','2026-10-30');
+ assert.equal(monthly(d,252).at(-1).partial,false);
+ assert.equal(monthly(d,365.25).at(-1).partial,true);
+ assert.ok(Math.abs(monthly(d,252).at(-1).value-1.1)<1e-9);
+});
+test('mark missing final session and following month with incomplete base',()=>{
+ const m=monthly(f('2026-09-30','2026-10-29','2026-11-30'),252);
+ assert.equal(m[1].partial,true);
+ assert.equal(m[2].partial,true);
+});
+test('one-day display after weekend uses last observed close',()=>{
+ const d=f('2026-12-03','2026-12-04','2026-12-07');
+ assert.deepEqual(period(d,'1D').selected.map(x=>x.date),['2026-12-04','2026-12-07']);
+});
+test('invalid, duplicate and nonpositive input is rejected',()=>{
+ const h='date,nav,benchmark_nav\n';
+ assert.throws(()=>validateCSV(h+'2026-02-30,100,100\n2026-03-02,101,101'),/Fecha/);
+ assert.throws(()=>validateCSV(h+'2026-12-10,100,100\n2026-12-10,101,101'),/duplicada/);
+ assert.throws(()=>validateCSV(h+'2026-12-10,0,100\n2026-12-11,101,101'),/positivo/);
+});
+test('missing benchmark is never filled in',()=>{
+ const {data,warnings}=validateCSV('date,nav,benchmark_nav\n2026-12-09,100,100\n2026-12-10,101,\n2026-12-11,102,102');
+ assert.equal(data[1].bench,null);
+ assert.equal(relativeMetrics(data,252).beta,null);
+ assert.ok(warnings.some(w=>w.includes('Benchmark')));
+});
