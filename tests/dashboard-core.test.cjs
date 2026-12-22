@@ -110,3 +110,15 @@ test('year-end and YTD share a verified start without joining missing years',()=
  assert.equal(period(y,'YTD').partial,false);
  assert.equal(yearWindow(y,2028).return,period(y,'YTD').return);
 });
+test('live date guard recognizes NY session time, DST and early closures',()=>{
+ const f=app.exports.liveTimingIssue,t=Date.parse;
+ assert.ok(f('2026-12-23',t('2026-12-23T02:00:00Z')));
+ assert.ok(f('2026-12-22',t('2026-12-22T20:59:59Z')));
+ assert.equal(f('2026-12-22',t('2026-12-22T21:00:00Z')),'');
+ assert.ok(f('2026-09-22',t('2026-09-22T19:59:59Z')));
+ assert.equal(f('2026-09-22',t('2026-09-22T20:00:00Z')),'');
+ assert.ok(f('2026-11-27',t('2026-11-27T17:59:59Z')));
+ assert.equal(f('2026-11-27',t('2026-11-27T18:00:00Z')),'');
+ assert.equal(f('2026-11-26',t('2026-11-26T17:00:00Z')),'');
+ assert.equal(f('2026-12-21',t('2026-12-22T12:00:00Z')),'');
+});
