@@ -166,3 +166,15 @@ test('background reload ignores identical input and an older completion cannot r
 test('last successful check is displayed in Lima time, distinct from a close date',()=>{
  assert.equal(mod.exports.checkCaption(Date.parse('2026-12-22T01:10:00Z')),'Consulta del archivo: 21/12/2026 20:10 (Lima)');
 });
+test('changing risk settings does not dismiss a failed or pending load',()=>{
+ const controls=js.slice(js.indexOf("$('frequency').onchange="),js.indexOf("document.querySelectorAll('[data-range]').forEach(b=>b.onclick="));
+ const fields={frequency:{},rf:{value:'0',checkValidity:()=>true}},calls=[];
+ new Function('$','data','render',controls)(id=>fields[id],[1],keep=>calls.push(keep));
+ fields.frequency.onchange();fields.rf.onchange();assert.deepEqual(calls,[true,true]);
+ const end=js.slice(js.indexOf('const age=Math.floor((Date.now()-last.time)/DAY);if(!keepLoadStatus)'),js.indexOf('\n }\n function accept('));
+ assert.ok(end.startsWith('const age='));
+ const events=[];
+ const tail=new Function('keepLoadStatus','last','DAY','status','renderAdvanced','renderRange',end);
+ tail(true,{time:Date.now()},86400000,x=>events.push(x),()=>{},()=>{});assert.deepEqual(events,[]);
+ tail(false,{time:Date.now()},86400000,x=>events.push(x),()=>{},()=>{});assert.deepEqual(events,['']);
+});
