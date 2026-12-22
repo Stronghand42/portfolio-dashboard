@@ -70,6 +70,23 @@ details.panel>summary{min-height:44px} :focus-visible{outline:2px solid var(--ac
  .equity-panel .chart-meta{margin-top:12px}.kpi{padding:12px}
  .chart-meta .legend{flex-wrap:wrap}.summary-heading{margin-top:16px}
 }
+</style><style id="theme-dark">
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--bg:#111923;--card:#192532;--ink:#edf3f9;--muted:#a8b9ca;--line:#374a60;--accent:#73d5c9;--bench:#a6b5c7;--green:#83dbc5;--red:#ff9cab}
+ header,.section-nav,.card,.detail-body{border-color:var(--line)}
+ .monogram{background:#24546b;color:#fff}
+ .period-chip,.ranges,.trailing>div,.note,.status,.chart-table summary,.heatmap tbody tr:hover{background:#233244;border-color:#48617a}
+ .ranges button:hover,.equity-panel .ranges button:hover,.file-label:hover,button:hover{background:#293e51;color:var(--ink)}
+ .ranges button[aria-pressed=true],.equity-panel .ranges button[aria-pressed=true],.equity-panel .ranges button[aria-pressed=true]:hover{background:#234346;color:var(--accent)}
+ input,select,button,.file-label,.registry{background:var(--card);border-color:var(--line);color:var(--ink)}
+ .badge,.note.warn,.live-state.warn{background:#3d3326;color:#f3d9ac;border-color:#836941}
+ .status.error{background:#492b36;color:#ffd3db;border-color:#a36473}
+ .tooltip{background:#203145;border-color:#526d88;color:var(--ink);box-shadow:0 8px 22px #0005}
+ .tooltip .emphasis{border-color:var(--line)}
+ .heatmap td.positive{background:#24463e!important}.heatmap td.negative{background:#492e3a!important}.heatmap td.neutral{background:#263648!important}
+ .chart svg [stroke="#eef1f4"]{stroke:var(--line)}.chart svg [stroke="#b7c2ce"],.chart svg [stroke="#a6b3c2"]{stroke:#68829a}
+ .skip{background:var(--card);color:var(--ink)}
+}
 </style></head>
 <body>
 <a class="skip" href="#main">Ir al contenido</a>
