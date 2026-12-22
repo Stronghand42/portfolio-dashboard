@@ -41,15 +41,22 @@ test('table controls navigate, preserve the current page on refresh, and reset w
  assert.equal(get('chart-table-prev').disabled,true);
 });
 
-test('retry is shown only after a loading error',()=>{
- const block=js.match(/ function status\(message,error=false\)\{[^\n]+\}/)[0];
- const elements={status:{},'retry-load':{}};
+test('retry is shown only after a loading error and uses the correct source',()=>{
+ const start=js.indexOf(" function status(message,error=false,kind='published')");
+ const block=js.slice(start,js.indexOf('\n',start));
+ const retry={dataset:{},setAttribute(k,v){this[k]=v}};
+ let files=0,remote=0;
+ const elements={status:{},'retry-load':retry,file:{click(){files++}}};
  const status=new Function('$','set',block+';return status;')(id=>elements[id],(id,t)=>elements[id].text=t);
- status('Cargando historial…');assert.equal(elements['retry-load'].hidden,true);assert.equal(elements.status.hidden,false);
- status('Error de red',true);assert.equal(elements['retry-load'].hidden,false);assert.equal(elements.status.className,'status error');
- status('Actualizando historial');assert.equal(elements['retry-load'].hidden,true);
+ status('Cargando historial…');assert.equal(retry.hidden,true);assert.equal(elements.status.hidden,false);
+ status('Error de red',true);assert.equal(retry.hidden,false);assert.equal(elements.status.className,'status error');assert.equal(retry.dataset.kind,'published');
+ status('Archivo inválido',true,'local');assert.equal(retry.textContent,'Elegir otro CSV');assert.equal(retry.dataset.kind,'local');
+ const route=js.match(/\$\('retry-load'\)\.onclick=\(\)=>\{[^}]+\};/)[0];
+ new Function('$','load',route)(id=>elements[id],()=>remote++);
+ retry.onclick();assert.equal(files,1);assert.equal(remote,0);
+ status('Error de red',true);retry.onclick();assert.equal(remote,1);
+ status('Actualizando historial');assert.equal(retry.hidden,true);
  status('');assert.equal(elements.status.hidden,true);
- assert.ok(js.includes("$(\'retry-load\').onclick=load"));
 });
 test('theme follows system, honors manual selection, and tolerates blocked storage',()=>{
  const {resolveTheme,installTheme}=mod.exports;
