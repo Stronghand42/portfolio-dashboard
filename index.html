@@ -184,28 +184,38 @@ function freshnessMessage(last,nowMs,factor){
  return '';
 }
 function cadenceReport(data,factor){
- const missing=[], extras=[];
- if(!data.length)return {ok:false,missing,extras,unknown:false};
+ const missing=[],extras=[],limit=10;let missingCount=0,extraCount=0;
+ const result=(ok,unknown=false)=>({ok,unknown,missing,extras,missingCount,extraCount});
+ if(!data.length)return result(false);
  const market=factor===252,first=data[0].time,last=data.at(-1).time;
  const day=t=>new Date(t).toISOString().slice(0,10);
- if(market&&(day(first)<MARKET_CALENDAR_START||day(last)>MARKET_CALENDAR_END))return {ok:false,missing,extras,unknown:true};
+ if(market&&(day(first)<MARKET_CALENDAR_START||day(last)>MARKET_CALENDAR_END))return result(false,true);
+ if(!market){
+  // Count gaps between adjacent observations instead of building millions of dates.
+  for(let i=1;i<data.length;i++){
+   const start=data[i-1].time+DAY,n=Math.max(0,Math.round((data[i].time-start)/DAY));
+   missingCount+=n;
+   const sampleCount=Math.min(n,limit-missing.length);
+   for(let j=0;j<sampleCount;j++)missing.push(day(start+j*DAY));
+  }
+  return result(!missingCount);
+ }
  const observed=new Set(data.map(d=>d.time));
  for(let t=first;t<=last;t+=DAY){
-  const date=day(t),weekday=new Date(t).getUTCDay();
-  const expected=!market||(weekday!==0&&weekday!==6&&!MARKET_CLOSURES.has(date));
-  if(expected&&!observed.has(t))missing.push(date);
-  if(!expected&&observed.has(t))extras.push(date);
+  const date=day(t),weekday=new Date(t).getUTCDay(),expected=weekday!==0&&weekday!==6&&!MARKET_CLOSURES.has(date);
+  if(expected&&!observed.has(t)){missingCount++;if(missing.length<limit)missing.push(date);}
+  if(!expected&&observed.has(t)){extraCount++;if(extras.length<limit)extras.push(date);}
  }
- return {ok:!missing.length&&!extras.length,missing,extras,unknown:false};
+ return result(!missingCount&&!extraCount);
 }
 function cadence(data,factor){return cadenceReport(data,factor).ok;}
 function cadenceMessage(report){
  if(report.unknown)return 'Parte del historial está fuera del calendario bursátil verificado (2026–2028). Las métricas diarias no están disponibles.';
  if(report.ok)return '';
- const sample=dates=>dates.slice(0,5).join(', ')+(dates.length>5?' y '+(dates.length-5)+' más':'');
+ const sample=(dates,count)=>dates.slice(0,5).join(', ')+(count>5?' y '+(count-5)+' más':'');
  const notes=[];
- if(report.missing.length)notes.push('Cierres faltantes ('+report.missing.length+'): '+sample(report.missing));
- if(report.extras.length)notes.push('Registros en días sin sesión ('+report.extras.length+'): '+sample(report.extras));
+ if(report.missingCount)notes.push('Cierres faltantes ('+report.missingCount+'): '+sample(report.missing,report.missingCount));
+ if(report.extraCount)notes.push('Registros en días sin sesión ('+report.extraCount+'): '+sample(report.extras,report.extraCount));
  return notes.join(' · ')+'. Las métricas diarias no están disponibles para la frecuencia seleccionada.';
 }
 function risk(data,key,factor){if(data.length<3||!cadence(data,factor)||data.some(d=>d[key]===null))return {vol:null,sharpe:null};const returns=data.slice(1).map((d,i)=>d[key]/data[i][key]-1);const mean=returns.reduce((s,x)=>s+x,0)/returns.length;const sd=Math.sqrt(returns.reduce((s,x)=>s+(x-mean)**2,0)/(returns.length-1));return {vol:sd*Math.sqrt(factor)*100,sharpe:sd>1e-12?mean/sd*Math.sqrt(factor):null};}
