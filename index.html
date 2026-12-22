@@ -140,7 +140,7 @@ function difference(a,b){return a===null||b===null?null:a-b;}
 function fmtPP(v){return v===null||!Number.isFinite(v)?'N/D':(v>0?'+':'')+v.toFixed(2)+' pp';}
 function fmtDD(v){return v===null||!Number.isFinite(v)?'N/D':(Object.is(v,-0)?0:v).toFixed(4)+'%';}
 function target(data,tf){const d=new Date(data.at(-1).time);if(tf==='ALL')return data[0].time;if(tf==='1D')return d.getTime()-DAY;if(tf==='1W')return d.getTime()-7*DAY;if(tf==='YTD')return Date.UTC(d.getUTCFullYear(),0,1)-DAY;const months={'1M':1,'3M':3,'6M':6,'1Y':12,'2Y':24,'3Y':36}[tf];const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-months);const end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,end));return d.getTime();}
-function period(data,tf,factor=252){if(tf==='YTD'){const year=yearWindow(data,data.at(-1).date.slice(0,4),factor);return {selected:year.selected,partial:year.basePartial,return:year.return};}const time=target(data,tf);let idx=-1;data.forEach((d,i)=>{if(d.time<=time)idx=i;});const partial=idx<0;if(partial)idx=0;const selected=data.slice(idx);return {selected,partial,return:(data.at(-1).nav/data[idx].nav-1)*100};}
+function period(data,tf,factor=252){if(tf==='YTD'){const year=yearWindow(data,data.at(-1).date.slice(0,4),factor);return {selected:year.selected,partial:year.basePartial,return:year.return};}const time=target(data,tf);let idx=-1;data.forEach((d,i)=>{if(d.time<=time)idx=i;});const expected=tf==='ALL'?data[0].time:previousExpectedSession(time,factor);const partial=idx<0||expected===null||data[idx].time!==expected;if(idx<0)idx=0;const selected=data.slice(idx);return {selected,partial,return:(data.at(-1).nav/data[idx].nav-1)*100};}
 function cagr(data,key){if(data.length<2||data.at(-1).time<=data[0].time||data.some(d=>d[key]===null))return null;return (Math.pow(data.at(-1)[key]/data[0][key],365.25*DAY/(data.at(-1).time-data[0].time))-1)*100;}
 // Official full-day NYSE closures: https://www.nyse.com/trade/hours-calendars.
 // Shortened sessions are still trading sessions. Confirm new years before extending.
@@ -228,6 +228,15 @@ function yearWindow(data,year,factor=252){
  const priorExpected=monthEndSession(prevKey+'-12',factor),endExpected=monthEndSession(key+'-12',factor);
  const basePartial=!prior||priorExpected===null||prior.time!==priorExpected;
  return {selected:prior?[prior,...current]:current,basePartial,partial:basePartial||endExpected===null||last.time!==endExpected,return:(last.nav/start.nav-1)*100};
+}
+function previousExpectedSession(time,factor){
+ if(factor!==252)return time;
+ const date=t=>new Date(t).toISOString().slice(0,10);
+ if(date(time)<MARKET_CALENDAR_START||date(time)>MARKET_CALENDAR_END)return null;
+ while([0,6].includes(new Date(time).getUTCDay())||MARKET_CLOSURES.has(date(time))){
+  time-=DAY;if(date(time)<MARKET_CALENDAR_START)return null;
+ }
+ return time;
 }
 function monthEndSession(key,factor){
  const [year,month]=key.split('-').map(Number);let time=Date.UTC(year,month,0);
@@ -320,7 +329,7 @@ function drawEquityChart({host,times,series,labels,colors,timeZone='UTC',intrada
 function advancedMetrics(data,key,factor,mar){
  const empty={calmar:null,sortino:null,omega:null,ulcer:null,calmarFrom:null,calmarTo:null,calmarPartial:true};
  if(!data.length||data.some(d=>d[key]===null))return empty;
- const window=period(data,'3Y'),slice=window.selected;let peak=slice[0][key],maxDD=0;
+ const window=period(data,'3Y',factor),slice=window.selected;let peak=slice[0][key],maxDD=0;
  slice.forEach(d=>{peak=Math.max(peak,d[key]);maxDD=Math.min(maxDD,(d[key]/peak-1)*100);});
  const annual=cagr(slice,key);let fullPeak=data[0][key];const dds=data.map(d=>{fullPeak=Math.max(fullPeak,d[key]);return (d[key]/fullPeak-1)*100;});
  const result={...empty,calmar:annual!==null&&maxDD<-1e-12?annual/Math.abs(maxDD):null,ulcer:Math.sqrt(dds.reduce((sum,x)=>sum+x*x,0)/dds.length),calmarFrom:slice[0].date,calmarTo:slice.at(-1).date,calmarPartial:window.partial};
