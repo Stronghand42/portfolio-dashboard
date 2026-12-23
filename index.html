@@ -338,11 +338,12 @@ function linePath(points){return points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).jo
 function drawEquityChart({host,times,series,labels,colors,timeZone='UTC',intraday=false}){
   const node=(tag,attrs={},text)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));if(text!==undefined)n.textContent=text;return n;};
   const w=Math.max(240,host.getBoundingClientRect().width),compact=w<560,h=compact?340:500;
-  const format=v=>(v>0?'+':'')+(Object.is(v,-0)?0:v).toFixed(2)+'%';
+  const pctText=(v,digits=2,sign=false)=>{const n=Object.is(v,-0)?0:v;const a=Math.abs(n);const numeric=a>=1e6||(a>0&&a<1e-5)?n.toExponential(1).replace('e+','e'):n.toFixed(digits);return (sign&&n>0?'+':'')+numeric+'%';};
+  const format=v=>pctText(v,2,true);
   const last=times.length-1;
   const ending=series.map((s,k)=>({k,value:s[last]})).filter(l=>Number.isFinite(l.value)).map(l=>({...l,text:(compact?(l.k===0?'Est.':labels[l.k]):labels[l.k])+': '+format(l.value)}));
   const labelWidth=Math.max(compact?58:118,...ending.map(l=>l.text.length*(compact?5.6:6)+16));
-  const p={l:compact?48:58,r:labelWidth+20,t:24,b:38};
+  const p={l:compact?48:58,r:Math.min(labelWidth+20,w-(compact?48:58)-64),t:24,b:38};
   let minimum=0,maximum=0;series.forEach(s=>s.forEach(v=>{if(Number.isFinite(v)){minimum=Math.min(minimum,v);maximum=Math.max(maximum,v);}}));
   if(minimum===maximum){minimum-=.5;maximum+=.5;}
   const extent=maximum-minimum,rawStep=extent/5,magnitude=10**Math.floor(Math.log10(rawStep));
@@ -354,7 +355,7 @@ function drawEquityChart({host,times,series,labels,colors,timeZone='UTC',intrada
   const svg=node('svg',{viewBox:`0 0 ${w} ${h}`,role:'img','aria-label':'Retorno acumulado de la estrategia y '+labels[1],class:'equity-plot'});svg.style.height=h+'px';host.append(svg);host.closest('section')?.classList.add('equity-panel');
   for(let j=0;j<=Math.round((high-low)/step);j++){
     const value=low+j*step,zero=Math.abs(value)<step*1e-6;
-    svg.append(node('line',{x1:p.l,x2:w-p.r,y1:y(value),y2:y(value),class:zero?'equity-zero':'equity-grid'}),node('text',{x:p.l-10,y:y(value)+4,'text-anchor':'end','font-size':11,'data-value-tick':''},(zero?0:value).toFixed(precision)+'%'));
+    svg.append(node('line',{x1:p.l,x2:w-p.r,y1:y(value),y2:y(value),class:zero?'equity-zero':'equity-grid'}),node('text',{x:p.l-10,y:y(value)+4,'text-anchor':'end','font-size':11,'data-value-tick':''},pctText(zero?0:value,precision)));
   }
   svg.append(node('line',{x1:p.l,x2:w-p.r,y1:h-p.b,y2:h-p.b,class:'equity-axis'}));
   const ticks=span?Math.max(2,Math.min(compact?3:6,Math.floor(plotWidth/95)+1)):1;
