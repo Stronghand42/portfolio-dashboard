@@ -21,8 +21,11 @@ function checkData(data,kind){
 }
 const live=m.validateCSV(fs.readFileSync(path.join(__dirname,'../nav_history.csv'),'utf8')).data;
 const rows=checkData(live,'published');
-check(rows.length===5,'four observed months plus year');
-check(rows.some(r=>r[0]==='Dic 2026'&&r[2].includes('2026-12-21')),'last public observation');
+const latest=live.at(-1).date;
+const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const lastMonth=names[Number(latest.slice(5,7))-1]+' '+latest.slice(0,4);
+check(rows.some(r=>r[0]===lastMonth&&r[2].includes(latest)),'last public observation in its monthly detail');
+check(rows.some(r=>r[0]==='Año / YTD '+latest.slice(0,4)&&r[2].includes(latest)),'last public observation in its annual detail');
 const f=(...dates)=>dates.map((date,i)=>({date,time:Date.parse(date),nav:100+i,bench:100+i}));
 const gaps=checkData(f('2025-12-31','2026-01-30','2026-03-31'),'local');
 check(gaps.find(r=>r[0]==='Mar 2026')[1].text==='N/D*','gap retains ND');
